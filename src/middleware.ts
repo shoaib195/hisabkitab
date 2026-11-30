@@ -9,6 +9,10 @@ const publicPaths = [
   "/forgot-password",
   "/verify-email",
   "/reset-password",
+  "/icon",
+  "/icon.svg",
+  "/apple-icon",
+  "/favicon.ico",
 ];
 
 const authPaths = [
@@ -37,7 +41,14 @@ function isPublicApi(pathname: string) {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname.startsWith("/_next") || pathname.includes(".")) {
+  if (
+    pathname.startsWith("/_next") ||
+    pathname.includes(".") ||
+    pathname === "/icon" ||
+    pathname.startsWith("/icon/") ||
+    pathname === "/apple-icon" ||
+    pathname.startsWith("/apple-icon/")
+  ) {
     return NextResponse.next();
   }
 
@@ -84,5 +95,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|apple-icon).*)"],
 };

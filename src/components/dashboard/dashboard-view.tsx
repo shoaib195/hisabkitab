@@ -22,6 +22,7 @@ import { IncomeExpenseChart } from "@/components/charts/income-expense-chart";
 import { CategoryPieChart } from "@/components/charts/category-pie-chart";
 import { SavingsTrendChart } from "@/components/charts/savings-trend-chart";
 import { EmptyState } from "@/components/shared/empty-state";
+import { InsightBanner } from "@/components/dashboard/insight-banner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DateRangeKey } from "@/lib/date-ranges";
@@ -279,6 +280,10 @@ export function DashboardView() {
           )}
         </div>
       </div>
+
+      {!loading && data && active ? (
+        <InsightBanner data={data} bookId={active.id} bookName={active.name} currency={currency} />
+      ) : null}
 
       {/* Row 2 — trend + recent activity */}
       <div className="grid gap-4 lg:grid-cols-12">
