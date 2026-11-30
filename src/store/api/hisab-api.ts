@@ -1,0 +1,172 @@
+import { createApi } from "@reduxjs/toolkit/query/react";
+import { baseQueryWithReauth } from "@/store/api/base-query";
+import type { DashboardResponse, TransactionListItem } from "@/types";
+import type { TransactionInput } from "@/lib/validations/transaction";
+
+export interface TransactionsResponse {
+  data: TransactionListItem[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+  totals: { income: number; expense: number; net: number };
+}
+
+export interface CategoryOption {
+  id: string;
+  name: string;
+  type: "income" | "expense";
+  color: string;
+  icon?: string | null;
+}
+
+export interface ProfileResponse {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    emailVerified: string | null;
+    createdAt: string;
+  };
+  preferences: {
+    currency: string;
+    dateFormat: string;
+    theme: string;
+    emailNotifications: boolean;
+    pushNotifications: boolean;
+  };
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export const hisabApi = createApi({
+  reducerPath: "hisabApi",
+  baseQuery: baseQueryWithReauth,
+  tagTypes: [
+    "Dashboard",
+    "Analytics",
+    "Transactions",
+    "Categories",
+    "Profile",
+    "Notifications",
+  ],
+  keepUnusedDataFor: 60,
+  refetchOnFocus: true,
+  refetchOnReconnect: true,
+  endpoints: (build) => ({
+    getDashboard: build.query<
+      DashboardResponse,
+      { range: string; from?: string; to?: string }
+    >({
+      query: ({ range, from, to }) => {
+        const params = new URLSearchParams({ range });
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+        return `/dashboard?${params}`;
+      },
+      providesTags: ["Dashboard"],
+    }),
+    getAnalytics: build.query<
+      DashboardResponse & {
+        insights?: string[];
+        insightItems?: { code: string; values?: Record<string, string | number> }[];
+      },
+      { range: string; from?: string; to?: string }
+    >({
+      query: ({ range, from, to }) => {
+        const params = new URLSearchParams({ range });
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+        return `/analytics?${params}`;
+      },
+      providesTags: ["Analytics"],
+    }),
+    getTransactions: build.query<TransactionsResponse, string>({
+      query: (qs) => `/transactions?${qs}`,
+      providesTags: ["Transactions"],
+    }),
+    createTransaction: build.mutation<unknown, TransactionInput>({
+      query: (body) => ({
+        url: "/transactions",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications"],
+    }),
+    updateTransaction: build.mutation<
+      unknown,
+      { id: string; body: TransactionInput }
+    >({
+      query: ({ id, body }) => ({
+        url: `/transactions/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications"],
+    }),
+    deleteTransaction: build.mutation<{ id: string }, string>({
+      query: (id) => ({
+        url: `/transactions/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications"],
+    }),
+    getCategories: build.query<{ data: CategoryOption[] }, string | void>({
+      query: (type) => (type ? `/categories?type=${type}` : "/categories"),
+      providesTags: ["Categories"],
+    }),
+    getProfile: build.query<ProfileResponse, void>({
+      query: () => "/profile",
+      providesTags: ["Profile"],
+    }),
+    patchProfile: build.mutation<unknown, unknown>({
+      query: (body) => ({
+        url: "/profile",
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Profile", "Notifications"],
+    }),
+    getNotifications: build.query<
+      { data: NotificationItem[]; unread: number },
+      void
+    >({
+      query: () => "/notifications",
+      providesTags: ["Notifications"],
+    }),
+    patchNotifications: build.mutation<unknown, { id?: string; action?: string }>(
+      {
+        query: (body) => ({
+          url: "/notifications",
+          method: "PATCH",
+          body,
+        }),
+        invalidatesTags: ["Notifications"],
+      }
+    ),
+  }),
+});
+
+export const {
+  useGetDashboardQuery,
+  useGetAnalyticsQuery,
+  useGetTransactionsQuery,
+  useCreateTransactionMutation,
+  useUpdateTransactionMutation,
+  useDeleteTransactionMutation,
+  useGetCategoriesQuery,
+  useGetProfileQuery,
+  usePatchProfileMutation,
+  useGetNotificationsQuery,
+  usePatchNotificationsMutation,
+} = hisabApi;
