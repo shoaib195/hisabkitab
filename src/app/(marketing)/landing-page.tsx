@@ -15,6 +15,7 @@ import {
   LockKeyhole,
   MailCheck,
   PlusCircle,
+  BookOpen,
   ShieldCheck,
   Timer,
   UserPlus,
@@ -75,6 +76,7 @@ export function LandingPage() {
     { icon: Lightbulb, title: L.features.f4t, body: L.features.f4b, tone: "bg-savings/12 text-savings" },
     { icon: FileSpreadsheet, title: L.features.f5t, body: L.features.f5b, tone: "bg-expense/10 text-expense" },
     { icon: Languages, title: L.features.f6t, body: L.features.f6b, tone: "bg-navy/10 text-navy dark:bg-white/10 dark:text-white" },
+    { icon: BookOpen, title: L.features.f7t, body: L.features.f7b, tone: "bg-primary/10 text-primary" },
   ];
 
   const steps = [

@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DateRangeKey } from "@/lib/date-ranges";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
+import { useBooks } from "@/components/books/use-books";
 import { useGetDashboardQuery, useGetProfileQuery } from "@/store/api/hisab-api";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { openAddTransaction } from "@/store/slices/ui-slice";
@@ -88,13 +89,14 @@ export function DashboardView() {
   const dispatch = useAppDispatch();
   const { t, lang, money, longDay, msg } = useLanguage();
   const greeting = useGreeting();
-  const [range, setRange] = useState<DateRangeKey>("this_month");
+  const [range, setRange] = useState<DateRangeKey>("last_3_months");
   const [customFrom, setCustomFrom] = useState<Date>();
   const [customTo, setCustomTo] = useState<Date>();
 
   const authUser = useAppSelector((s) => s.auth.user);
   const { data: profile } = useGetProfileQuery();
-  const currency = profile?.preferences.currency ?? "PKR";
+  const { active, switching } = useBooks();
+  const currency = active?.currency ?? profile?.preferences.currency ?? "PKR";
   const dateFormat = profile?.preferences.dateFormat;
   const firstName = (profile?.user.name || authUser?.name || "").split(" ")[0];
 
@@ -103,11 +105,12 @@ export function DashboardView() {
       range,
       from: range === "custom" && customFrom ? customFrom.toISOString() : undefined,
       to: range === "custom" && customTo ? customTo.toISOString() : undefined,
+      bookId: active?.id,
     },
-    { pollingInterval: 30_000 }
+    { pollingInterval: 30_000, skip: !active }
   );
 
-  const loading = isFetching && !data;
+  const loading = switching || (isFetching && !data);
   const cards = data?.stats.cards;
   const monthIn = cards?.monthIncome.value ?? 0;
   const monthOut = cards?.monthExpenses.value ?? 0;
@@ -116,21 +119,22 @@ export function DashboardView() {
   const overallRate = totalIncome > 0 ? ((cards?.netSavings.value ?? 0) / totalIncome) * 100 : 0;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="flex min-h-0 flex-col gap-4 sm:gap-6 lg:flex-1">
       {/* Toolbar */}
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <p suppressHydrationWarning className="text-[0.8125rem] font-medium text-muted-foreground">
             {longDay(new Date())}
           </p>
-          <h2 suppressHydrationWarning className="font-display text-2xl font-extrabold tracking-tight sm:text-[1.75rem]">
+          <h2 suppressHydrationWarning className="font-display text-xl font-extrabold tracking-tight sm:text-[1.75rem]">
             {greeting}
             {firstName ? `${lang === "ur" ? "، " : ", "}${firstName}` : ""}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{t.dashboard.intro}</p>
+          <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">{t.dashboard.intro}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <DateRangeFilter
+            className="min-w-0 flex-1 sm:flex-none"
             value={range}
             onChange={(key, from, to) => {
               setRange(key);
@@ -165,7 +169,7 @@ export function DashboardView() {
       <div className="grid gap-4 lg:grid-cols-12">
         <section
           aria-label={t.stats.totalBalance}
-          className="shine relative isolate overflow-hidden rounded-3xl bg-navy-gradient p-5 text-white shadow-[0_24px_50px_-24px_rgb(11_27_51/0.75)] sm:p-7 lg:col-span-7"
+          className="shine relative isolate overflow-hidden rounded-3xl bg-navy-gradient p-4 text-white shadow-[0_24px_50px_-24px_rgb(11_27_51/0.75)] sm:p-7 lg:col-span-7"
         >
           <div aria-hidden className="bg-grid-light absolute inset-0 -z-10 opacity-50 [mask-image:linear-gradient(to_bottom_left,black,transparent_70%)]" />
           <div aria-hidden className="absolute -end-16 -top-20 -z-10 size-64 rounded-full bg-emerald-400/20 blur-3xl" />
@@ -180,7 +184,7 @@ export function DashboardView() {
               {loading ? (
                 <div className="mt-3 h-10 w-52 animate-pulse rounded-xl bg-white/10" />
               ) : (
-                <p className="mt-2 font-display text-[2rem] leading-none font-extrabold tracking-tight sm:text-5xl">
+                <p className="mt-2 font-display text-[1.75rem] leading-none font-extrabold tracking-tight sm:text-5xl">
                   <AnimatedNumber value={cards?.totalBalance.value ?? 0} format={(n) => money(n, currency)} className="num tabular-nums" />
                 </p>
               )}
@@ -190,7 +194,7 @@ export function DashboardView() {
             </div>
             <span className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-semibold text-white/75 sm:flex">
               <ShieldCheck className="size-3.5 text-emerald-300" aria-hidden />
-              {t.dashboard.cardHolder}
+              {active?.name ?? t.dashboard.cardHolder}
             </span>
           </div>
 
@@ -234,12 +238,12 @@ export function DashboardView() {
           </div>
 
           {/* Quick actions */}
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button variant="brand" onClick={() => dispatch(openAddTransaction("income"))}>
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <Button variant="brand" className="w-full sm:w-auto" onClick={() => dispatch(openAddTransaction("income"))}>
               <Plus />
               {t.dashboard.addIncome}
             </Button>
-            <Button variant="on-dark" onClick={() => dispatch(openAddTransaction("expense"))}>
+            <Button variant="on-dark" className="w-full sm:w-auto" onClick={() => dispatch(openAddTransaction("expense"))}>
               <ArrowUpRight />
               {t.dashboard.addExpense}
             </Button>
@@ -257,11 +261,11 @@ export function DashboardView() {
           {loading ? (
             <StatCard tone="info" title="" value={0} change={0} icon={Percent} loading />
           ) : (
-            <div className="group relative isolate overflow-hidden rounded-2xl border border-border/70 bg-card p-4 shadow-card hover-lift sm:p-5">
+            <div className="group relative isolate overflow-hidden rounded-2xl border border-border/70 bg-card p-3 shadow-card hover-lift sm:p-5">
               <span aria-hidden className="absolute inset-y-4 start-0 w-1 rounded-e-full bg-info opacity-80" />
               <div className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-info/10 text-info">
-                  <Percent className="size-5" aria-hidden />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-info/10 text-info sm:size-10">
+                  <Percent className="size-4 sm:size-5" aria-hidden />
                 </span>
                 <p className="text-[0.8125rem] font-semibold text-muted-foreground">{t.stats.savingsRate}</p>
               </div>
@@ -319,20 +323,22 @@ export function DashboardView() {
         </Card>
       </div>
 
-      {/* Row 3 — composition + top + savings */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {/* Row 3 — composition + top + savings (fills leftover viewport) */}
+      <div className="grid min-h-0 gap-4 md:grid-cols-2 xl:grid-cols-3 lg:flex-1">
         <div className="min-w-0">
           <CategoryPieChart data={data?.expenseBreakdown ?? []} currency={currency} loading={loading} />
         </div>
-        <Card className="min-w-0">
+        <Card className="flex h-full min-w-0 flex-col">
           <CardHeader>
             <CardTitle className="text-base sm:text-lg">{t.dashboard.topSpending}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-1 flex-col space-y-4">
             {loading &&
               Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-muted" />)}
             {!loading && (data?.topCategories?.length ?? 0) === 0 && (
-              <p className="py-10 text-center text-sm text-muted-foreground">{t.dashboard.noSpending}</p>
+              <p className="flex flex-1 items-center justify-center py-6 text-center text-sm text-muted-foreground">
+                {t.dashboard.noSpending}
+              </p>
             )}
             {data?.topCategories?.map((cat, i) => (
               <TopRow key={cat.name} rank={i + 1} name={cat.name} color={cat.color} value={cat.value} pct={cat.percentage} currency={currency} />

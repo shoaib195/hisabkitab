@@ -1,6 +1,5 @@
 import {
   and,
-  asc,
   desc,
   eq,
   gte,
@@ -12,12 +11,7 @@ import { db } from "@/db";
 import { categories, transactions } from "@/db/schema";
 import { DateRangeKey, getDateRange } from "@/lib/date-ranges";
 import { percentChange } from "@/lib/currency";
-import {
-  eachDayOfInterval,
-  eachMonthOfInterval,
-  format,
-  startOfMonth,
-} from "date-fns";
+import { calendarYmd } from "@/lib/timezone";
 
 function toNumber(value: string | null | undefined): number {
   if (!value) return 0;
@@ -25,8 +19,13 @@ function toNumber(value: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+function scoped(userId: string, bookId: string) {
+  return and(eq(transactions.userId, userId), eq(transactions.bookId, bookId));
+}
+
 async function sumByType(
   userId: string,
+  bookId: string,
   type: "income" | "expense",
   from: Date,
   to: Date
@@ -36,7 +35,7 @@ async function sumByType(
     .from(transactions)
     .where(
       and(
-        eq(transactions.userId, userId),
+        scoped(userId, bookId),
         eq(transactions.type, type),
         gte(transactions.date, from),
         lte(transactions.date, to)
@@ -48,6 +47,7 @@ async function sumByType(
 
 export async function getDashboardStats(
   userId: string,
+  bookId: string,
   rangeKey: DateRangeKey = "this_month",
   customFrom?: Date,
   customTo?: Date
@@ -68,24 +68,14 @@ export async function getDashboardStats(
     monthIncome,
     monthExpense,
   ] = await Promise.all([
-    sumByType(userId, "income", from, to),
-    sumByType(userId, "expense", from, to),
-    sumByType(userId, "income", previousFrom, previousTo),
-    sumByType(userId, "expense", previousFrom, previousTo),
-    sumByType(userId, "income", new Date(0), new Date()),
-    sumByType(userId, "expense", new Date(0), new Date()),
-    sumByType(
-      userId,
-      "income",
-      startOfMonth(new Date()),
-      getDateRange("this_month").to
-    ),
-    sumByType(
-      userId,
-      "expense",
-      startOfMonth(new Date()),
-      getDateRange("this_month").to
-    ),
+    sumByType(userId, bookId, "income", from, to),
+    sumByType(userId, bookId, "expense", from, to),
+    sumByType(userId, bookId, "income", previousFrom, previousTo),
+    sumByType(userId, bookId, "expense", previousFrom, previousTo),
+    sumByType(userId, bookId, "income", new Date(0), new Date()),
+    sumByType(userId, bookId, "expense", new Date(0), new Date()),
+    sumByType(userId, bookId, "income", getDateRange("this_month").from, getDateRange("this_month").to),
+    sumByType(userId, bookId, "expense", getDateRange("this_month").from, getDateRange("this_month").to),
   ]);
 
   const savings = income - expense;
@@ -135,76 +125,105 @@ export async function getDashboardStats(
 
 export async function getIncomeVsExpenseSeries(
   userId: string,
+  bookId: string,
   rangeKey: DateRangeKey = "this_month",
   customFrom?: Date,
   customTo?: Date
 ) {
-  const { from, to } = getDateRange(rangeKey, customFrom, customTo);
-  const days = eachDayOfInterval({ start: from, end: to });
-  const useMonthly = days.length > 45;
+  const bounds = getDateRange(rangeKey, customFrom, customTo);
+  let from = bounds.from;
+  let to = bounds.to;
+  const now = new Date();
+  if (to > now && rangeKey !== "custom") to = now;
+
+  const dayCount = Math.max(1, Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1);
+  const useMonthly = dayCount > 45;
+  const bucketExpr = useMonthly
+    ? sql<string>`to_char(date_trunc('month', ${transactions.date} AT TIME ZONE 'Asia/Karachi'), 'YYYY-MM')`
+    : sql<string>`to_char((${transactions.date} AT TIME ZONE 'Asia/Karachi')::date, 'YYYY-MM-DD')`;
 
   const rows = await db
     .select({
-      date: transactions.date,
+      bucket: bucketExpr,
       type: transactions.type,
-      amount: transactions.amount,
+      total: sql<string>`coalesce(sum(${transactions.amount}), 0)::text`,
     })
     .from(transactions)
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        gte(transactions.date, from),
-        lte(transactions.date, to)
-      )
-    )
-    .orderBy(asc(transactions.date));
+    .where(and(scoped(userId, bookId), gte(transactions.date, from), lte(transactions.date, to)))
+    .groupBy(bucketExpr, transactions.type);
 
-  if (useMonthly) {
-    const months = eachMonthOfInterval({ start: from, end: to });
-    return months.map((month) => {
-      const key = format(month, "yyyy-MM");
-      let income = 0;
-      let expense = 0;
-      for (const row of rows) {
-        if (format(row.date, "yyyy-MM") === key) {
-          if (row.type === "income") income += toNumber(row.amount);
-          else expense += toNumber(row.amount);
-        }
-      }
-      return {
-        label: format(month, "MMM yyyy"),
-        key,
-        granularity: "month" as const,
-        income: Math.round(income * 100) / 100,
-        expense: Math.round(expense * 100) / 100,
-        savings: Math.round((income - expense) * 100) / 100,
-      };
-    });
+  const totals = new Map<string, { income: number; expense: number }>();
+  for (const row of rows) {
+    const cur = totals.get(row.bucket) ?? { income: 0, expense: 0 };
+    if (row.type === "income") cur.income += toNumber(row.total);
+    else cur.expense += toNumber(row.total);
+    totals.set(row.bucket, cur);
   }
 
-  return days.map((day) => {
-    const key = format(day, "yyyy-MM-dd");
-    let income = 0;
-    let expense = 0;
-    for (const row of rows) {
-      if (format(row.date, "yyyy-MM-dd") === key) {
-        if (row.type === "income") income += toNumber(row.amount);
-        else expense += toNumber(row.amount);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  if (useMonthly) {
+    const start = calendarYmd(from);
+    const end = calendarYmd(to);
+    const points: {
+      label: string;
+      key: string;
+      granularity: "month";
+      income: number;
+      expense: number;
+      savings: number;
+    }[] = [];
+    let y = start.year;
+    let m = start.month;
+    while (y < end.year || (y === end.year && m <= end.month)) {
+      const key = `${y}-${pad(m)}`;
+      const point = totals.get(key) ?? { income: 0, expense: 0 };
+      points.push({
+        label: key,
+        key,
+        granularity: "month",
+        income: round(point.income),
+        expense: round(point.expense),
+        savings: round(point.income - point.expense),
+      });
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
       }
     }
-    return {
-      label: format(day, days.length <= 7 ? "EEE" : "dd MMM"),
+    return points;
+  }
+
+  const points: {
+    label: string;
+    key: string;
+    granularity: "day" | "weekday";
+    income: number;
+    expense: number;
+    savings: number;
+  }[] = [];
+  const granularity = dayCount <= 7 ? "weekday" : "day";
+  for (let t = from.getTime(); t <= to.getTime(); t += 86_400_000) {
+    const { year, month, day } = calendarYmd(new Date(t));
+    const key = `${year}-${pad(month)}-${pad(day)}`;
+    const point = totals.get(key) ?? { income: 0, expense: 0 };
+    points.push({
+      label: key,
       key,
-      granularity: (days.length <= 7 ? "weekday" : "day") as "weekday" | "day",
-      income: Math.round(income * 100) / 100,
-      expense: Math.round(expense * 100) / 100,
-      savings: Math.round((income - expense) * 100) / 100,
-    };
-  });
+      granularity,
+      income: round(point.income),
+      expense: round(point.expense),
+      savings: round(point.income - point.expense),
+    });
+  }
+  return points;
 }
 
 export async function getCategoryBreakdown(
   userId: string,
+  bookId: string,
   type: "income" | "expense",
   rangeKey: DateRangeKey = "this_month",
   customFrom?: Date,
@@ -223,7 +242,7 @@ export async function getCategoryBreakdown(
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
     .where(
       and(
-        eq(transactions.userId, userId),
+        scoped(userId, bookId),
         eq(transactions.type, type),
         gte(transactions.date, from),
         lte(transactions.date, to)
@@ -246,7 +265,11 @@ export async function getCategoryBreakdown(
   });
 }
 
-export async function getRecentTransactions(userId: string, limit = 8) {
+export async function getRecentTransactions(
+  userId: string,
+  bookId: string,
+  limit = 8
+) {
   return db
     .select({
       id: transactions.id,
@@ -261,33 +284,37 @@ export async function getRecentTransactions(userId: string, limit = 8) {
     })
     .from(transactions)
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
-    .where(eq(transactions.userId, userId))
+    .where(scoped(userId, bookId))
     .orderBy(desc(transactions.date))
     .limit(limit);
 }
 
 export async function getTopSpendingCategories(
   userId: string,
+  bookId: string,
   rangeKey: DateRangeKey = "this_month",
-  limit = 5
+  limit = 5,
+  customFrom?: Date,
+  customTo?: Date
 ) {
-  const breakdown = await getCategoryBreakdown(userId, "expense", rangeKey);
+  const breakdown = await getCategoryBreakdown(userId, bookId, "expense", rangeKey, customFrom, customTo);
   return breakdown.slice(0, limit);
 }
 
 export async function getAnalyticsSummary(
   userId: string,
+  bookId: string,
   rangeKey: DateRangeKey = "this_month",
   customFrom?: Date,
   customTo?: Date
 ) {
   const [stats, series, expenseBreakdown, incomeBreakdown, topCategories] =
     await Promise.all([
-      getDashboardStats(userId, rangeKey, customFrom, customTo),
-      getIncomeVsExpenseSeries(userId, rangeKey, customFrom, customTo),
-      getCategoryBreakdown(userId, "expense", rangeKey, customFrom, customTo),
-      getCategoryBreakdown(userId, "income", rangeKey, customFrom, customTo),
-      getTopSpendingCategories(userId, rangeKey, 8),
+      getDashboardStats(userId, bookId, rangeKey, customFrom, customTo),
+      getIncomeVsExpenseSeries(userId, bookId, rangeKey, customFrom, customTo),
+      getCategoryBreakdown(userId, bookId, "expense", rangeKey, customFrom, customTo),
+      getCategoryBreakdown(userId, bookId, "income", rangeKey, customFrom, customTo),
+      getTopSpendingCategories(userId, bookId, rangeKey, 8, customFrom, customTo),
     ]);
 
   const insights: string[] = [];
@@ -343,10 +370,10 @@ export async function getAnalyticsSummary(
   };
 }
 
-export async function getTransactionCount(userId: string) {
+export async function getTransactionCount(userId: string, bookId: string) {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(transactions)
-    .where(eq(transactions.userId, userId));
+    .where(scoped(userId, bookId));
   return row?.count ?? 0;
 }

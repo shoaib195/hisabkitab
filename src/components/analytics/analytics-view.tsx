@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DateRangeKey } from "@/lib/date-ranges";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
+import { useBooks } from "@/components/books/use-books";
 import { useGetAnalyticsQuery, useGetProfileQuery } from "@/store/api/hisab-api";
 
 const insightMeta: Record<string, { icon: typeof Lightbulb; className: string }> = {
@@ -35,29 +36,32 @@ const insightMeta: Record<string, { icon: typeof Lightbulb; className: string }>
 
 export function AnalyticsView() {
   const { t, f, money, category, msg } = useLanguage();
-  const [range, setRange] = useState<DateRangeKey>("this_month");
+  const [range, setRange] = useState<DateRangeKey>("last_3_months");
   const [customFrom, setCustomFrom] = useState<Date>();
   const [customTo, setCustomTo] = useState<Date>();
   const { data: profile } = useGetProfileQuery();
-  const currency = profile?.preferences.currency ?? "PKR";
+  const { active, switching } = useBooks();
+  const currency = active?.currency ?? profile?.preferences.currency ?? "PKR";
 
   const { data, isFetching, isError, error, refetch } = useGetAnalyticsQuery(
     {
       range,
       from: range === "custom" && customFrom ? customFrom.toISOString() : undefined,
       to: range === "custom" && customTo ? customTo.toISOString() : undefined,
+      bookId: active?.id,
     },
-    { pollingInterval: 30_000 }
+    { pollingInterval: 30_000, skip: !active }
   );
 
-  const loading = isFetching && !data;
+  const loading = switching || (isFetching && !data);
   const cards = data?.stats.cards;
   const insights = data?.insightItems ?? [];
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex min-h-0 flex-col gap-4 sm:gap-6 lg:flex-1">
+      <div className="flex items-center gap-2">
         <DateRangeFilter
+          className="min-w-0 flex-1 sm:flex-none"
           value={range}
           onChange={(key, from, to) => {
             setRange(key);
@@ -65,7 +69,7 @@ export function AnalyticsView() {
             setCustomTo(to);
           }}
         />
-        <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
+        <Button variant="outline" size="icon" className="shrink-0 sm:h-10 sm:w-auto sm:px-4" onClick={() => refetch()} disabled={isFetching} aria-label={t.common.refresh}>
           <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
           <span className="hidden sm:inline">{t.common.refresh}</span>
         </Button>
@@ -124,7 +128,7 @@ export function AnalyticsView() {
         </section>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12 [&>*]:min-w-0">
+      <div className="grid min-h-0 gap-4 lg:grid-cols-12 lg:flex-1 [&>*]:min-w-0">
         <div className="lg:col-span-7">
           <IncomeExpenseChart data={data?.series ?? []} currency={currency} loading={loading} />
         </div>

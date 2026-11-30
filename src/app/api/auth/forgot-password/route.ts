@@ -1,3 +1,4 @@
+import { requestLocation } from "@/lib/request-location";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     }
 
     const otp = await createOtp(email, "password_reset");
-    await sendPasswordResetOtpEmail(email, user.name, otp);
+    await sendPasswordResetOtpEmail(email, user.name, otp, requestLocation(request));
 
     return jsonOk({
       message: "If an account exists, a reset code has been sent.",

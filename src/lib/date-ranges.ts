@@ -1,15 +1,14 @@
 import {
-  endOfDay,
-  endOfMonth,
-  endOfWeek,
-  endOfYear,
-  startOfDay,
-  startOfMonth,
-  startOfWeek,
-  startOfYear,
-  subDays,
-  subMonths,
-} from "date-fns";
+  calendarYmd,
+  endOfZonedDay,
+  endOfZonedMonth,
+  endOfZonedWeek,
+  endOfZonedYear,
+  startOfZonedDay,
+  startOfZonedMonth,
+  startOfZonedWeek,
+  startOfZonedYear,
+} from "@/lib/timezone";
 
 export type DateRangeKey =
   | "today"
@@ -34,6 +33,15 @@ export const DATE_RANGE_OPTIONS: { value: DateRangeKey; label: string }[] = [
   { value: "custom", label: "Custom Range" },
 ];
 
+function shiftMonths(date: Date, delta: number) {
+  const { year, month, day } = calendarYmd(date);
+  const raw = month - 1 + delta;
+  const y = year + Math.floor(raw / 12);
+  const m = ((raw % 12) + 12) % 12;
+  const anchor = new Date(Date.UTC(y, m, Math.min(day, 28), 12, 0, 0));
+  return anchor;
+}
+
 export function getDateRange(
   key: DateRangeKey,
   customFrom?: Date,
@@ -43,84 +51,83 @@ export function getDateRange(
 
   switch (key) {
     case "today": {
-      const from = startOfDay(now);
-      const to = endOfDay(now);
-      const previousFrom = startOfDay(subDays(now, 1));
-      const previousTo = endOfDay(subDays(now, 1));
-      return { from, to, previousFrom, previousTo };
+      const from = startOfZonedDay(now);
+      const to = endOfZonedDay(now);
+      const y = new Date(from.getTime() - 86_400_000);
+      return { from, to, previousFrom: startOfZonedDay(y), previousTo: endOfZonedDay(y) };
     }
     case "yesterday": {
-      const day = subDays(now, 1);
-      const from = startOfDay(day);
-      const to = endOfDay(day);
-      const previousFrom = startOfDay(subDays(now, 2));
-      const previousTo = endOfDay(subDays(now, 2));
-      return { from, to, previousFrom, previousTo };
+      const day = new Date(startOfZonedDay(now).getTime() - 86_400_000);
+      const from = startOfZonedDay(day);
+      const to = endOfZonedDay(day);
+      const before = new Date(from.getTime() - 86_400_000);
+      return { from, to, previousFrom: startOfZonedDay(before), previousTo: endOfZonedDay(before) };
     }
     case "this_week": {
-      const from = startOfWeek(now, { weekStartsOn: 1 });
-      const to = endOfWeek(now, { weekStartsOn: 1 });
-      const prevEnd = subDays(from, 1);
-      const previousFrom = startOfWeek(prevEnd, { weekStartsOn: 1 });
-      const previousTo = endOfWeek(prevEnd, { weekStartsOn: 1 });
-      return { from, to, previousFrom, previousTo };
-    }
-    case "this_month": {
-      const from = startOfMonth(now);
-      const to = endOfMonth(now);
-      const prev = subMonths(now, 1);
+      const from = startOfZonedWeek(now);
+      const to = endOfZonedWeek(now);
+      const prevEnd = new Date(from.getTime() - 1);
       return {
         from,
         to,
-        previousFrom: startOfMonth(prev),
-        previousTo: endOfMonth(prev),
+        previousFrom: startOfZonedWeek(prevEnd),
+        previousTo: endOfZonedWeek(prevEnd),
+      };
+    }
+    case "this_month": {
+      const from = startOfZonedMonth(now);
+      const to = endOfZonedMonth(now);
+      const prev = shiftMonths(now, -1);
+      return {
+        from,
+        to,
+        previousFrom: startOfZonedMonth(prev),
+        previousTo: endOfZonedMonth(prev),
       };
     }
     case "last_month": {
-      const prev = subMonths(now, 1);
-      const from = startOfMonth(prev);
-      const to = endOfMonth(prev);
-      const before = subMonths(now, 2);
+      const prev = shiftMonths(now, -1);
+      const from = startOfZonedMonth(prev);
+      const to = endOfZonedMonth(prev);
+      const before = shiftMonths(now, -2);
       return {
         from,
         to,
-        previousFrom: startOfMonth(before),
-        previousTo: endOfMonth(before),
+        previousFrom: startOfZonedMonth(before),
+        previousTo: endOfZonedMonth(before),
       };
     }
     case "last_3_months": {
-      const from = startOfDay(subMonths(now, 3));
-      const to = endOfDay(now);
-      const previousTo = endOfDay(subDays(from, 1));
-      const previousFrom = startOfDay(subMonths(previousTo, 3));
+      const from = startOfZonedDay(shiftMonths(now, -3));
+      const to = endOfZonedDay(now);
+      const previousTo = endOfZonedDay(new Date(from.getTime() - 1));
+      const previousFrom = startOfZonedDay(shiftMonths(previousTo, -3));
       return { from, to, previousFrom, previousTo };
     }
     case "last_6_months": {
-      const from = startOfDay(subMonths(now, 6));
-      const to = endOfDay(now);
-      const previousTo = endOfDay(subDays(from, 1));
-      const previousFrom = startOfDay(subMonths(previousTo, 6));
+      const from = startOfZonedDay(shiftMonths(now, -6));
+      const to = endOfZonedDay(now);
+      const previousTo = endOfZonedDay(new Date(from.getTime() - 1));
+      const previousFrom = startOfZonedDay(shiftMonths(previousTo, -6));
       return { from, to, previousFrom, previousTo };
     }
     case "this_year": {
-      const from = startOfYear(now);
-      const to = endOfYear(now);
-      const prevYear = new Date(now.getFullYear() - 1, 0, 1);
+      const from = startOfZonedYear(now);
+      const to = endOfZonedYear(now);
+      const lastYear = new Date(Date.UTC(calendarYmd(now).year - 1, 6, 1));
       return {
         from,
         to,
-        previousFrom: startOfYear(prevYear),
-        previousTo: endOfYear(prevYear),
+        previousFrom: startOfZonedYear(lastYear),
+        previousTo: endOfZonedYear(lastYear),
       };
     }
     case "custom": {
-      const from = startOfDay(customFrom ?? subMonths(now, 1));
-      const to = endOfDay(customTo ?? now);
-      const duration = to.getTime() - from.getTime();
-      const previousTo = endOfDay(subDays(from, 1));
-      const previousFrom = startOfDay(
-        new Date(previousTo.getTime() - duration)
-      );
+      const from = startOfZonedDay(customFrom ?? shiftMonths(now, -1));
+      const to = endOfZonedDay(customTo ?? now);
+      const duration = Math.max(to.getTime() - from.getTime(), 86_400_000);
+      const previousTo = endOfZonedDay(new Date(from.getTime() - 1));
+      const previousFrom = startOfZonedDay(new Date(previousTo.getTime() - duration));
       return { from, to, previousFrom, previousTo };
     }
     default:

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
 import { jsonError, jsonOk, requireSessionUser, withOriginGuard } from "@/lib/api";
+import { toCalendarUtc } from "@/lib/timezone";
 import { createNotification } from "@/lib/notifications";
 import { transactionSchema } from "@/lib/validations/transaction";
 
@@ -46,7 +47,7 @@ export async function PATCH(request: Request, { params }: Params) {
         amount: parsed.data.amount.toFixed(2),
         type: parsed.data.type,
         categoryId: parsed.data.categoryId,
-        date: parsed.data.date,
+        date: toCalendarUtc(parsed.data.date),
         paymentMethod: parsed.data.paymentMethod,
         description: parsed.data.description || null,
         updatedAt: new Date(),

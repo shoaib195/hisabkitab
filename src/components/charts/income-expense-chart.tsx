@@ -1,7 +1,6 @@
 "use client";
 
-import { useId } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -29,10 +28,10 @@ export function IncomeExpenseChart({
   title?: string;
   action?: React.ReactNode;
 }) {
-  const id = useId().replace(/:/g, "");
   const { t, isRTL, money, compact, seriesLabel } = useLanguage();
   const rows = data.map((d) => ({ ...d, label: seriesLabel(d) }));
   const heading = title ?? t.dashboard.incomeVsExpense;
+  const hasValues = rows.some((r) => r.income > 0 || r.expense > 0);
 
   return (
     <Card className="h-full">
@@ -44,66 +43,53 @@ export function IncomeExpenseChart({
           {action}
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex min-h-0 flex-1 flex-col">
         {loading ? (
-          <Skeleton className="h-[240px] w-full rounded-xl sm:h-[280px]" />
-        ) : rows.length === 0 ? (
-          <ChartEmpty label={t.charts.noData} height="h-[240px] sm:h-[280px]" />
+          <Skeleton className="h-[220px] w-full rounded-xl sm:h-[280px]" />
+        ) : !hasValues ? (
+          <ChartEmpty label={t.charts.noData} hint={t.charts.tryWider} height="min-h-[180px]" />
         ) : (
-          <div className="h-[240px] w-full sm:h-[280px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} barGap={4} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
-                <defs>
-                  <linearGradient id={`inc-${id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--income)" />
-                    <stop offset="100%" stopColor="var(--income)" stopOpacity={0.55} />
-                  </linearGradient>
-                  <linearGradient id={`exp-${id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--expense)" />
-                    <stop offset="100%" stopColor="var(--expense)" stopOpacity={0.55} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 6" vertical={false} stroke="var(--border)" />
-                <XAxis
-                  dataKey="label"
-                  reversed={isRTL}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={axisTick}
-                  interval="preserveStartEnd"
-                  minTickGap={10}
-                />
-                <YAxis
-                  orientation={isRTL ? "right" : "left"}
-                  tickLine={false}
-                  axisLine={false}
-                  width={isRTL ? 56 : 44}
-                  tick={axisTick}
-                  tickFormatter={(v) => compact(Number(v))}
-                />
-                <Tooltip
-                  cursor={{ fill: "var(--muted)", opacity: 0.7, radius: 8 }}
-                  content={(p) => (
-                    <ChartTooltip
-                      active={p.active}
-                      payload={p.payload as never}
-                      label={p.label as string}
-                      formatValue={(v) => money(v, currency)}
-                      nameFor={(k) => (k === "income" ? t.charts.income : t.charts.expense)}
-                    />
-                  )}
-                />
-                <Bar dataKey="income" fill={`url(#inc-${id})`} radius={[7, 7, 2, 2]} maxBarSize={24} animationDuration={800} />
-                <Bar
-                  dataKey="expense"
-                  fill={`url(#exp-${id})`}
-                  radius={[7, 7, 2, 2]}
-                  maxBarSize={24}
-                  animationDuration={800}
-                  animationBegin={120}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="h-[220px] w-full sm:h-[280px]">
+            <BarChart
+              data={rows}
+              responsive
+              barGap={4}
+              margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
+              style={{ width: "100%", height: "100%" }}
+            >
+              <CartesianGrid strokeDasharray="3 6" vertical={false} stroke="var(--border)" />
+              <XAxis
+                dataKey="label"
+                reversed={isRTL}
+                tickLine={false}
+                axisLine={false}
+                tick={axisTick}
+                interval="preserveStartEnd"
+                minTickGap={12}
+              />
+              <YAxis
+                orientation={isRTL ? "right" : "left"}
+                tickLine={false}
+                axisLine={false}
+                width={isRTL ? 56 : 44}
+                tick={axisTick}
+                tickFormatter={(v) => compact(Number(v))}
+              />
+              <Tooltip
+                cursor={{ fill: "var(--muted)", opacity: 0.7 }}
+                content={(p) => (
+                  <ChartTooltip
+                    active={p.active}
+                    payload={p.payload as never}
+                    label={p.label as string}
+                    formatValue={(v) => money(v, currency)}
+                    nameFor={(k) => (k === "income" ? t.charts.income : t.charts.expense)}
+                  />
+                )}
+              />
+              <Bar dataKey="income" fill="var(--income)" radius={[6, 6, 2, 2]} maxBarSize={28} animationDuration={700} />
+              <Bar dataKey="expense" fill="var(--expense)" radius={[6, 6, 2, 2]} maxBarSize={28} animationDuration={700} />
+            </BarChart>
           </div>
         )}
         <ChartDataTable

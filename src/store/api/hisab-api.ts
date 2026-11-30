@@ -1,7 +1,8 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQueryWithReauth } from "@/store/api/base-query";
-import type { DashboardResponse, TransactionListItem } from "@/types";
+import type { BookRecord, DashboardResponse, TransactionListItem } from "@/types";
 import type { TransactionInput } from "@/lib/validations/transaction";
+import type { BookInput } from "@/lib/validations/book";
 
 export interface TransactionsResponse {
   data: TransactionListItem[];
@@ -59,6 +60,7 @@ export const hisabApi = createApi({
     "Categories",
     "Profile",
     "Notifications",
+    "Books",
   ],
   keepUnusedDataFor: 60,
   refetchOnFocus: true,
@@ -66,7 +68,7 @@ export const hisabApi = createApi({
   endpoints: (build) => ({
     getDashboard: build.query<
       DashboardResponse,
-      { range: string; from?: string; to?: string }
+      { range: string; from?: string; to?: string; bookId?: string }
     >({
       query: ({ range, from, to }) => {
         const params = new URLSearchParams({ range });
@@ -81,7 +83,7 @@ export const hisabApi = createApi({
         insights?: string[];
         insightItems?: { code: string; values?: Record<string, string | number> }[];
       },
-      { range: string; from?: string; to?: string }
+      { range: string; from?: string; to?: string; bookId?: string }
     >({
       query: ({ range, from, to }) => {
         const params = new URLSearchParams({ range });
@@ -125,6 +127,22 @@ export const hisabApi = createApi({
       query: (type) => (type ? `/categories?type=${type}` : "/categories"),
       providesTags: ["Categories"],
     }),
+    getBooks: build.query<{ data: BookRecord[] }, void>({
+      query: () => "/books",
+      providesTags: ["Books"],
+    }),
+    createBook: build.mutation<BookRecord, BookInput>({
+      query: (body) => ({ url: "/books", method: "POST", body }),
+      invalidatesTags: ["Books", "Dashboard", "Analytics", "Transactions", "Notifications"],
+    }),
+    updateBook: build.mutation<BookRecord, { id: string; body: Partial<BookInput> }>({
+      query: ({ id, body }) => ({ url: `/books/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Books", "Dashboard", "Analytics"],
+    }),
+    deleteBook: build.mutation<{ id: string }, string>({
+      query: (id) => ({ url: `/books/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Books", "Dashboard", "Analytics", "Transactions", "Notifications"],
+    }),
     getProfile: build.query<ProfileResponse, void>({
       query: () => "/profile",
       providesTags: ["Profile"],
@@ -158,6 +176,10 @@ export const hisabApi = createApi({
 });
 
 export const {
+  useGetBooksQuery,
+  useCreateBookMutation,
+  useUpdateBookMutation,
+  useDeleteBookMutation,
   useGetDashboardQuery,
   useGetAnalyticsQuery,
   useGetTransactionsQuery,

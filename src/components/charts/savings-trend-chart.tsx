@@ -1,7 +1,6 @@
 "use client";
 
-import { useId } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -19,16 +18,16 @@ export function SavingsTrendChart({
   currency?: string;
   loading?: boolean;
 }) {
-  const id = useId().replace(/:/g, "");
   const { t, isRTL, money, compact, seriesLabel } = useLanguage();
   const rows = data.map((d) => ({ ...d, label: seriesLabel(d) }));
+  const hasValues = rows.some((r) => r.income > 0 || r.expense > 0 || r.savings !== 0);
   const total = rows.reduce((s, r) => s + r.savings, 0);
 
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-base sm:text-lg">{t.dashboard.savingsTrend}</CardTitle>
-        {!loading && rows.length > 0 && (
+        {!loading && hasValues && (
           <span
             className={
               "num rounded-full px-2.5 py-1 text-xs font-bold tabular-nums " +
@@ -39,63 +38,61 @@ export function SavingsTrendChart({
           </span>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex min-h-0 flex-1 flex-col">
         {loading ? (
-          <Skeleton className="h-[220px] w-full rounded-xl sm:h-[240px]" />
-        ) : rows.length === 0 ? (
-          <ChartEmpty label={t.charts.noSavings} height="h-[220px] sm:h-[240px]" />
+          <Skeleton className="h-[200px] w-full rounded-xl sm:h-[240px]" />
+        ) : !hasValues ? (
+          <ChartEmpty label={t.charts.noSavings} hint={t.charts.tryWider} height="min-h-[160px]" />
         ) : (
-          <div className="h-[220px] w-full sm:h-[240px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={rows} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-                <defs>
-                  <linearGradient id={`sf-${id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--gold)" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="var(--gold)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 6" vertical={false} stroke="var(--border)" />
-                <XAxis
-                  dataKey="label"
-                  reversed={isRTL}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={axisTick}
-                  interval="preserveStartEnd"
-                  minTickGap={10}
-                />
-                <YAxis
-                  orientation={isRTL ? "right" : "left"}
-                  tickLine={false}
-                  axisLine={false}
-                  width={isRTL ? 56 : 44}
-                  tick={axisTick}
-                  tickFormatter={(v) => compact(Number(v))}
-                />
-                <Tooltip
-                  cursor={{ stroke: "var(--gold)", strokeDasharray: "4 4" }}
-                  content={(p) => (
-                    <ChartTooltip
-                      active={p.active}
-                      payload={p.payload as never}
-                      label={p.label as string}
-                      formatValue={(v) => money(v, currency)}
-                      nameFor={() => t.charts.savings}
-                    />
-                  )}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="savings"
-                  stroke="var(--gold)"
-                  fill={`url(#sf-${id})`}
-                  strokeWidth={2.5}
-                  dot={false}
-                  activeDot={{ r: 5, strokeWidth: 3, stroke: "var(--card)", fill: "var(--gold)" }}
-                  animationDuration={1000}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="h-[200px] w-full sm:h-[240px]">
+            <AreaChart
+              data={rows}
+              responsive
+              margin={{ top: 8, right: 8, left: 8, bottom: 0 }}
+              style={{ width: "100%", height: "100%" }}
+            >
+              <CartesianGrid strokeDasharray="3 6" vertical={false} stroke="var(--border)" />
+              <XAxis
+                dataKey="label"
+                reversed={isRTL}
+                tickLine={false}
+                axisLine={false}
+                tick={axisTick}
+                interval="preserveStartEnd"
+                minTickGap={12}
+              />
+              <YAxis
+                orientation={isRTL ? "right" : "left"}
+                tickLine={false}
+                axisLine={false}
+                width={isRTL ? 56 : 44}
+                tick={axisTick}
+                tickFormatter={(v) => compact(Number(v))}
+              />
+              <Tooltip
+                cursor={{ stroke: "var(--gold)", strokeDasharray: "4 4" }}
+                content={(p) => (
+                  <ChartTooltip
+                    active={p.active}
+                    payload={p.payload as never}
+                    label={p.label as string}
+                    formatValue={(v) => money(v, currency)}
+                    nameFor={() => t.charts.savings}
+                  />
+                )}
+              />
+              <Area
+                type="monotone"
+                dataKey="savings"
+                stroke="var(--gold)"
+                fill="var(--gold)"
+                fillOpacity={0.18}
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={{ r: 5, strokeWidth: 3, stroke: "var(--card)", fill: "var(--gold)" }}
+                animationDuration={900}
+              />
+            </AreaChart>
           </div>
         )}
         <ChartDataTable

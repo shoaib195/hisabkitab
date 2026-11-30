@@ -19,6 +19,8 @@ import {
   requireSessionUser,
   withOriginGuard,
 } from "@/lib/api";
+import { requireActiveBook } from "@/lib/books";
+import { toCalendarUtc } from "@/lib/timezone";
 import { createNotification } from "@/lib/notifications";
 import {
   transactionQuerySchema,
@@ -28,6 +30,7 @@ import {
 export async function GET(request: Request) {
   try {
     const user = await requireSessionUser(request);
+    const book = await requireActiveBook(request, user.id);
     const { searchParams } = new URL(request.url);
     const parsed = transactionQuerySchema.safeParse(
       Object.fromEntries(searchParams.entries())
@@ -49,7 +52,10 @@ export async function GET(request: Request) {
       to,
     } = parsed.data;
 
-    const conditions = [eq(transactions.userId, user.id)];
+    const conditions = [
+      eq(transactions.userId, user.id),
+      eq(transactions.bookId, book.id),
+    ];
 
     if (type && type !== "all") {
       conditions.push(eq(transactions.type, type));
@@ -141,6 +147,7 @@ export async function POST(request: Request) {
     const originError = withOriginGuard(request);
     if (originError) return originError;
     const user = await requireSessionUser(request);
+    const book = await requireActiveBook(request, user.id);
     const body = await request.json();
     const parsed = transactionSchema.safeParse(body);
 
@@ -152,11 +159,12 @@ export async function POST(request: Request) {
       .insert(transactions)
       .values({
         userId: user.id,
+        bookId: book.id,
         title: parsed.data.title.trim(),
         amount: parsed.data.amount.toFixed(2),
         type: parsed.data.type,
         categoryId: parsed.data.categoryId,
-        date: parsed.data.date,
+        date: toCalendarUtc(parsed.data.date),
         paymentMethod: parsed.data.paymentMethod,
         description: parsed.data.description || null,
       })

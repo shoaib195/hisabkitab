@@ -11,9 +11,13 @@ const rawBaseQuery = fetchBaseQuery({
   baseUrl: "/api",
   credentials: "include",
   prepareHeaders: (headers, { getState }) => {
-    const token = (getState() as RootState).auth.accessToken;
+    const state = getState() as RootState;
+    const token = state.auth.accessToken;
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
+    }
+    if (state.books.activeBookId) {
+      headers.set("X-Book-Id", state.books.activeBookId);
     }
     headers.set("Accept", "application/json");
     return headers;

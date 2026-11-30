@@ -52,6 +52,12 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s · ${t.brand}`,
     },
     description: t.landing.hero.body,
+    formatDetection: { telephone: false, email: false, address: false },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: t.brand,
+    },
   };
 }
 

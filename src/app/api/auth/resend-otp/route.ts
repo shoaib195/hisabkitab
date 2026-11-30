@@ -1,3 +1,4 @@
+import { requestLocation } from "@/lib/request-location";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -46,9 +47,9 @@ export async function POST(request: Request) {
     const otp = await createOtp(email, parsed.data.purpose);
 
     if (parsed.data.purpose === "email_verification") {
-      await sendVerificationOtpEmail(email, user.name, otp);
+      await sendVerificationOtpEmail(email, user.name, otp, requestLocation(request));
     } else {
-      await sendPasswordResetOtpEmail(email, user.name, otp);
+      await sendPasswordResetOtpEmail(email, user.name, otp, requestLocation(request));
     }
 
     return jsonOk({ message: "A new code has been sent to your email." });

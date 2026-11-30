@@ -1,6 +1,6 @@
 "use client";
 
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Cell, Pie, PieChart, Tooltip } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -32,43 +32,45 @@ export function CategoryPieChart({
       <CardHeader>
         <CardTitle className="text-base sm:text-lg">{heading}</CardTitle>
       </CardHeader>
-      <CardContent className="@container">
+      <CardContent className="@container flex min-h-0 flex-1 flex-col">
         {loading ? (
-          <Skeleton className="h-[260px] w-full rounded-xl" />
+          <Skeleton className="h-[180px] w-full rounded-xl sm:h-[220px]" />
         ) : rows.length === 0 ? (
-          <ChartEmpty label={t.charts.noCategory} height="h-[260px]" />
+          <ChartEmpty label={t.charts.noCategory} hint={t.charts.tryWider} height="min-h-[140px]" />
         ) : (
           <div className="grid items-center gap-5 @md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <div className="relative mx-auto aspect-square w-full max-w-[220px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={rows}
-                    dataKey="value"
-                    nameKey="label"
-                    innerRadius="68%"
-                    outerRadius="100%"
-                    paddingAngle={2.5}
-                    cornerRadius={6}
-                    stroke="var(--card)"
-                    strokeWidth={2}
-                    animationDuration={800}
-                  >
-                    {rows.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    content={(p) => (
-                      <ChartTooltip
-                        active={p.active}
-                        payload={p.payload as never}
-                        formatValue={(v) => money(v, currency)}
-                      />
-                    )}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="relative mx-auto aspect-square w-full max-w-[180px] sm:max-w-[220px]">
+              <PieChart
+                data={rows}
+                responsive
+                style={{ width: "100%", height: "100%" }}
+              >
+                <Pie
+                  data={rows}
+                  dataKey="value"
+                  nameKey="label"
+                  innerRadius="68%"
+                  outerRadius="100%"
+                  paddingAngle={2.5}
+                  cornerRadius={6}
+                  stroke="var(--card)"
+                  strokeWidth={2}
+                  animationDuration={800}
+                >
+                  {rows.map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  content={(p) => (
+                    <ChartTooltip
+                      active={p.active}
+                      payload={p.payload as never}
+                      formatValue={(v) => money(v, currency)}
+                    />
+                  )}
+                />
+              </PieChart>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-[11px] font-semibold text-muted-foreground">{t.charts.total}</span>
                 <span className="num font-display text-xl font-extrabold tracking-tight tabular-nums">

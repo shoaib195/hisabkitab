@@ -44,6 +44,7 @@ export const en = {
     uncategorized: "Uncategorized",
     required: "Required",
     secure: "Bank-grade security",
+    noResults: "No matches",
   },
 
   languages: { en: "English", ur: "اردو" },
@@ -137,6 +138,7 @@ export const en = {
     noData: "No data for this period",
     noCategory: "No category data yet",
     noSavings: "No savings data yet",
+    tryWider: "Try Last 3 months or This year if you logged activity earlier.",
     dataTable: "Chart data",
   },
 
@@ -510,6 +512,8 @@ export const en = {
       f5b: "Filter, sort and search every record. Export to Excel with a summary sheet.",
       f6t: "اردو بھی",
       f6b: "Switch the whole app to Urdu — right-to-left layout, Urdu labels, charts and dates.",
+      f7t: "Multiple books",
+      f7b: "Keep personal, shop and family ledgers apart. Each book has its own dashboard and history.",
     },
     how: {
       kicker: "How it works",
@@ -576,6 +580,41 @@ export const en = {
       thisMonth: "This month",
       insight: "You saved 18% more than last month.",
     },
+  },
+
+  books: {
+    label: "Book",
+    switch: "Switch book",
+    add: "Add book",
+    addTitle: "Add a book",
+    createFirstTitle: "Add your first book",
+    createFirstBody:
+      "A book is a separate ledger. Keep personal money, a shop, or family spending apart — each has its own dashboard and history.",
+    name: "Book name",
+    namePlaceholder: "e.g. Personal, Shop, Home",
+    type: "Type",
+    types: {
+      personal: "Personal",
+      personalHint: "Everyday income and expenses",
+      business: "Business",
+      businessHint: "Shop, freelance or company",
+      family: "Family",
+      familyHint: "Shared household spending",
+      other: "Other",
+      otherHint: "A custom ledger",
+    },
+    currency: "Currency",
+    create: "Create book",
+    creating: "Creating…",
+    created: "Book ready",
+    createFailed: "Couldn't create the book",
+    rename: "Rename",
+    delete: "Delete book",
+    deleteConfirm: "Delete “{name}”? Every transaction in this book will be removed.",
+    deleted: "Book deleted",
+    lastBook: "Keep at least one book",
+    current: "Current book",
+    loadingLedger: "Loading {name}…",
   },
 
   errors: {

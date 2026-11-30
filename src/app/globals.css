@@ -189,11 +189,14 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    overscroll-behavior: none;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
     overflow-x: hidden;
+    min-height: 100dvh;
+    overscroll-behavior-y: contain;
     font-feature-settings: "cv11", "ss01";
   }
 
@@ -496,6 +499,11 @@
 @keyframes marquee {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
+}
+
+@keyframes load-bar {
+  0% { transform: translate3d(-120%, 0, 0); }
+  100% { transform: translate3d(320%, 0, 0); }
 }
 
 @keyframes slide-in-row {

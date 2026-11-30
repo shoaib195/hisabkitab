@@ -98,13 +98,14 @@ export function ChartLegendDot({ className, label }: { className: string; label:
   );
 }
 
-export function ChartEmpty({ label, height }: { label: string; height: string }) {
+export function ChartEmpty({ label, hint, height }: { label: string; hint?: string; height: string }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-2 rounded-xl bg-muted/40 text-sm text-muted-foreground", height)}>
+    <div className={cn("flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-xl bg-muted/40 px-4 text-center text-sm text-muted-foreground lg:flex-1", height)}>
       <svg viewBox="0 0 64 32" className="h-8 w-16 text-muted-foreground/40" aria-hidden>
         <path d="M2 28 L16 18 L28 22 L42 8 L62 14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 5" />
       </svg>
-      {label}
+      <p className="font-medium text-foreground/80">{label}</p>
+      {hint ? <p className="max-w-xs text-xs leading-relaxed">{hint}</p> : null}
     </div>
   );
 }

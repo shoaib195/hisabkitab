@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Plus, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { BookSwitcher } from "@/components/books/book-switcher";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -18,7 +19,7 @@ import { openAddTransaction } from "@/store/slices/ui-slice";
  * Desktop navigation rail. Docked to the inline-start edge, so it sits on
  * the left in English and automatically moves to the right in Urdu.
  */
-export function Sidebar() {
+export function Sidebar({ showQuickAdd = true }: { showQuickAdd?: boolean }) {
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const { t } = useLanguage();
@@ -40,16 +41,19 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <div className="relative px-4">
-        <Button
-          variant="brand"
-          size="lg"
-          className="w-full justify-center"
-          onClick={() => dispatch(openAddTransaction())}
-        >
-          <Plus className="size-5" />
-          {t.nav.newTransaction}
-        </Button>
+      <div className="relative space-y-3 px-4">
+        <BookSwitcher tone="dark" variant="full" />
+        {showQuickAdd && (
+          <Button
+            variant="brand"
+            size="lg"
+            className="w-full justify-center"
+            onClick={() => dispatch(openAddTransaction())}
+          >
+            <Plus className="size-5" />
+            {t.nav.newTransaction}
+          </Button>
+        )}
       </div>
 
       <nav className="relative mt-6 flex-1 space-y-6 overflow-y-auto px-3">

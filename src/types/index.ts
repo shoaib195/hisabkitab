@@ -1,3 +1,12 @@
+export interface BookRecord {
+  id: string;
+  name: string;
+  type: "personal" | "business" | "family" | "other";
+  currency: string;
+  color: string;
+  createdAt: string;
+}
+
 export interface SummaryCardData {
   value: number;
   change: number;

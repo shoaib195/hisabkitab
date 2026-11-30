@@ -4,13 +4,7 @@ import { useState } from "react";
 import { CalendarDays, CalendarRange } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 import { DATE_RANGE_OPTIONS, type DateRangeKey } from "@/lib/date-ranges";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Picker } from "@/components/ui/picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -30,39 +24,29 @@ export function DateRangeFilter({
   const [range, setRange] = useState<DateRange | undefined>();
   const [open, setOpen] = useState(false);
 
-  const items = DATE_RANGE_OPTIONS.map((o) => ({ value: o.value, label: t.ranges[o.value] }));
-
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      <Select
+    <div className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none", className)}>
+      <Picker
+        ariaLabel={t.ranges.label}
         value={value}
-        items={items}
-        onValueChange={(v) => {
-          const key = v as DateRangeKey;
-          if (key === "custom") {
-            onChange(key, range?.from, range?.to);
+        onChange={(key) => {
+          const next = key as DateRangeKey;
+          if (next === "custom") {
+            onChange(next, range?.from, range?.to);
             setOpen(true);
-          } else onChange(key);
+          } else onChange(next);
         }}
-      >
-        <SelectTrigger aria-label={t.ranges.label} className="w-auto min-w-[170px] bg-card">
-          <CalendarDays className="size-4 text-primary" aria-hidden />
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          {items.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value}>
-              {opt.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        leading={<CalendarDays className="size-4 text-primary" aria-hidden />}
+        className="h-11 w-full min-w-0 bg-card sm:h-10 sm:w-[220px]"
+        options={DATE_RANGE_OPTIONS.map((o) => ({
+          value: o.value,
+          label: t.ranges[o.value],
+        }))}
+      />
 
       {value === "custom" && (
         <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger
-            render={<Button variant="outline" className="font-medium" />}
-          >
+          <PopoverTrigger render={<Button variant="outline" className="font-medium" />}>
             <CalendarRange className="size-4 text-primary" aria-hidden />
             <span className="num">
               {range?.from ? date(range.from) : t.ranges.from}

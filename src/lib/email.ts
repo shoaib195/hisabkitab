@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { WelcomeEmail } from "@/emails/welcome";
 import { VerificationOtpEmail } from "@/emails/verification-otp";
 import { PasswordResetOtpEmail } from "@/emails/password-reset-otp";
+import { OTP_EXPIRY_MINUTES } from "@/lib/otp";
 import { PasswordChangedEmail } from "@/emails/password-changed";
 import { SecurityAlertEmail } from "@/emails/security-alert";
 
@@ -63,15 +64,19 @@ export async function sendWelcomeEmail(to: string, name: string) {
   });
 }
 
+// Subject format "Your … code: 123456" lets Gmail show its native "Copy code" card.
 export async function sendVerificationOtpEmail(
   to: string,
   name: string,
-  otp: string
+  otp: string,
+  location?: string
 ) {
-  const html = await render(VerificationOtpEmail({ name, otp }));
+  const html = await render(
+    VerificationOtpEmail({ name, otp, location, expiresInMinutes: OTP_EXPIRY_MINUTES })
+  );
   return sendEmail({
     to,
-    subject: `${otp} is your Hisab Kitab verification code`,
+    subject: `Your Hisab Kitab verification code: ${otp}`,
     html,
   });
 }
@@ -79,12 +84,15 @@ export async function sendVerificationOtpEmail(
 export async function sendPasswordResetOtpEmail(
   to: string,
   name: string,
-  otp: string
+  otp: string,
+  location?: string
 ) {
-  const html = await render(PasswordResetOtpEmail({ name, otp }));
+  const html = await render(
+    PasswordResetOtpEmail({ name, otp, location, expiresInMinutes: OTP_EXPIRY_MINUTES })
+  );
   return sendEmail({
     to,
-    subject: `${otp} is your password reset code`,
+    subject: `Your Hisab Kitab security code: ${otp}`,
     html,
   });
 }

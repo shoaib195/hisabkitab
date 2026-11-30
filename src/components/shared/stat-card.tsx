@@ -51,7 +51,7 @@ export function DeltaChip({
     >
       <Trend className="size-3.5" aria-hidden />
       <span className="num tabular-nums">{Math.abs(change).toFixed(1)}%</span>
-      <span className="font-medium opacity-80">{t.common.vsPrior}</span>
+      <span className="hidden font-medium opacity-80 min-[400px]:inline">{t.common.vsPrior}</span>
     </span>
   );
 }
@@ -81,7 +81,7 @@ export function StatCard({
 
   if (loading) {
     return (
-      <div className={cn("rounded-2xl border border-border/70 bg-card p-4 shadow-card sm:p-5", className)}>
+      <div className={cn("rounded-2xl border border-border/70 bg-card p-3 shadow-card sm:p-5", className)}>
         <div className="flex items-center gap-3">
           <div className="size-10 animate-pulse rounded-xl bg-muted" />
           <div className="h-3.5 w-24 animate-pulse rounded bg-muted" />
@@ -95,7 +95,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "group relative isolate overflow-hidden rounded-2xl border border-border/70 bg-card p-4 shadow-card hover-lift sm:p-5",
+        "group relative isolate overflow-hidden rounded-2xl border border-border/70 bg-card p-3 shadow-card hover-lift sm:p-5",
         className
       )}
     >
@@ -104,11 +104,11 @@ export function StatCard({
       <div className="flex items-center gap-3">
         <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
+            "flex size-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 sm:size-10",
             toneChip[tone]
           )}
         >
-          <Icon className="size-5" aria-hidden />
+          <Icon className="size-4 sm:size-5" aria-hidden />
         </span>
         <p className="min-w-0 text-[0.8125rem] leading-snug font-semibold text-muted-foreground">{title}</p>
       </div>

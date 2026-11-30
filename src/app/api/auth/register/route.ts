@@ -1,3 +1,4 @@
+import { requestLocation } from "@/lib/request-location";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     await ensureDefaultCategories(user.id);
 
     const otp = await createOtp(email, "email_verification");
-    await sendVerificationOtpEmail(email, user.name, otp);
+    await sendVerificationOtpEmail(email, user.name, otp, requestLocation(request));
 
     return jsonCreated({
       message:

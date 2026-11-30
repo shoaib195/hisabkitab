@@ -30,6 +30,13 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "security",
 ]);
 
+export const bookTypeEnum = pgEnum("book_type", [
+  "personal",
+  "business",
+  "family",
+  "other",
+]);
+
 export const users = pgTable(
   "users",
   {
@@ -108,6 +115,27 @@ export const verificationTokens = pgTable(
   ]
 );
 
+export const books = pgTable(
+  "books",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    type: bookTypeEnum("type").default("personal").notNull(),
+    currency: text("currency").default("PKR").notNull(),
+    color: text("color").default("#047857").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("books_user_id_idx").on(table.userId)]
+);
+
 export const categories = pgTable(
   "categories",
   {
@@ -137,6 +165,9 @@ export const transactions = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    bookId: uuid("book_id").references(() => books.id, {
+      onDelete: "cascade",
+    }),
     categoryId: uuid("category_id").references(() => categories.id, {
       onDelete: "set null",
     }),
@@ -155,10 +186,12 @@ export const transactions = pgTable(
   },
   (table) => [
     index("transactions_user_id_idx").on(table.userId),
+    index("transactions_book_id_idx").on(table.bookId),
     index("transactions_date_idx").on(table.date),
     index("transactions_type_idx").on(table.type),
     index("transactions_category_id_idx").on(table.categoryId),
     index("transactions_user_date_idx").on(table.userId, table.date),
+    index("transactions_book_date_idx").on(table.bookId, table.date),
   ]
 );
 
@@ -239,10 +272,16 @@ export const rateLimits = pgTable(
 export const usersRelations = relations(users, ({ many, one }) => ({
   accounts: many(accounts),
   sessions: many(sessions),
+  books: many(books),
   transactions: many(transactions),
   categories: many(categories),
   preferences: one(userPreferences),
   notifications: many(notifications),
+}));
+
+export const booksRelations = relations(books, ({ one, many }) => ({
+  user: one(users, { fields: [books.userId], references: [users.id] }),
+  transactions: many(transactions),
 }));
 
 export const accountsRelations = relations(accounts, ({ one }) => ({
@@ -260,6 +299,7 @@ export const categoriesRelations = relations(categories, ({ one, many }) => ({
 
 export const transactionsRelations = relations(transactions, ({ one }) => ({
   user: one(users, { fields: [transactions.userId], references: [users.id] }),
+  book: one(books, { fields: [transactions.bookId], references: [books.id] }),
   category: one(categories, {
     fields: [transactions.categoryId],
     references: [categories.id],
@@ -285,6 +325,8 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+export type Book = typeof books.$inferSelect;
+export type NewBook = typeof books.$inferInsert;
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
 export type Category = typeof categories.$inferSelect;

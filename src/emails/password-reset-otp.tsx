@@ -1,52 +1,30 @@
-import { Heading, Text } from "@react-email/components";
 import * as React from "react";
-import { EmailLayout, OtpBox } from "./components/email-layout";
+import { OtpEmail } from "./components/otp-email";
 
 interface PasswordResetOtpEmailProps {
   name: string;
   otp: string;
+  location?: string;
+  expiresInMinutes?: number;
 }
 
-export function PasswordResetOtpEmail({
-  name,
-  otp,
-}: PasswordResetOtpEmailProps) {
+export function PasswordResetOtpEmail({ name, otp, location, expiresInMinutes = 10 }: PasswordResetOtpEmailProps) {
   return (
-    <EmailLayout preview={`Password reset code: ${otp}`}>
-      <Heading style={heading}>Reset your password</Heading>
-      <Text style={paragraph}>Hi {name},</Text>
-      <Text style={paragraph}>
-        We received a request to reset your Hisab Kitab password. Enter this
-        code to continue:
-      </Text>
-      <OtpBox code={otp} />
-      <Text style={muted}>
-        If you didn&apos;t request a password reset, ignore this email. Your
-        account remains secure.
-      </Text>
-    </EmailLayout>
+    <OtpEmail
+      preview={`Your Hisab Kitab password reset code: ${otp}`}
+      name={name}
+      code={otp}
+      action="reset your password"
+      location={location}
+      expiresInMinutes={expiresInMinutes}
+    />
   );
 }
 
-const heading = {
-  color: "#1E1B2E",
-  fontSize: "24px",
-  fontWeight: 700,
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: "#3F3A52",
-  fontSize: "15px",
-  lineHeight: "24px",
-  margin: "0 0 12px",
-};
-
-const muted = {
-  color: "#6B6680",
-  fontSize: "13px",
-  lineHeight: "20px",
-  margin: "0",
-};
+PasswordResetOtpEmail.PreviewProps = {
+  name: "Ayesha",
+  otp: "319384",
+  location: "Karachi, Pakistan",
+} satisfies PasswordResetOtpEmailProps;
 
 export default PasswordResetOtpEmail;

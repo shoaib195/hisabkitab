@@ -28,6 +28,7 @@ import { apiFetch } from "@/lib/client-api";
 import { hisabApi, useGetProfileQuery } from "@/store/api/hisab-api";
 import { useAppDispatch } from "@/store/hooks";
 import { openAddTransaction } from "@/store/slices/ui-slice";
+import { useBooks } from "@/components/books/use-books";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DatePicker } from "@/components/shared/date-picker";
 import { TransactionPanel } from "@/components/transactions/transaction-panel";
@@ -36,7 +37,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Picker } from "@/components/ui/picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
@@ -143,7 +144,8 @@ export function HistoryView() {
   const dispatch = useAppDispatch();
   const { t, f, msg, money, date, category, payment } = useLanguage();
   const { data: profile } = useGetProfileQuery();
-  const currency = profile?.preferences.currency ?? "PKR";
+  const { active, switching } = useBooks();
+  const currency = active?.currency ?? profile?.preferences.currency ?? "PKR";
   const dateFormat = profile?.preferences.dateFormat;
 
   const [searchInput, setSearchInput] = useState("");
@@ -182,6 +184,15 @@ export function HistoryView() {
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  useEffect(() => {
+    setHasLoaded(false);
+    setLoading(true);
+    setRows([]);
+    setTotals(EMPTY_TOTALS);
+    setError(null);
+    setPage(1);
+  }, [active?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -242,20 +253,13 @@ export function HistoryView() {
     load();
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queryString, refreshKey]);
+  }, [queryString, refreshKey, active?.id]);
 
   const reload = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   const visibleCategories = useMemo(
     () => (type === "all" ? categories : categories.filter((c) => c.type === type)),
     [categories, type]
-  );
-  const categoryItems = useMemo(
-    () => [
-      { value: ALL_CATEGORIES, label: t.history.allCategories },
-      ...visibleCategories.map((c) => ({ value: c.id, label: category(c.name) })),
-    ],
-    [visibleCategories, t, category]
   );
   const sortItems = [
     { value: "date", label: t.history.sortDate },
@@ -380,7 +384,7 @@ export function HistoryView() {
     }
   }
 
-  const showSkeleton = loading && !hasLoaded;
+  const showSkeleton = switching || (loading && !hasLoaded);
   const isEmpty = !showSkeleton && !error && rows.length === 0;
   const rangeStart = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.pageSize + 1;
   const rangeEnd = Math.min(pagination.page * pagination.pageSize, pagination.total);
@@ -399,88 +403,58 @@ export function HistoryView() {
 
   const advancedFilters = (
     <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">
-      <Select
+      <Picker
+        ariaLabel={t.history.category}
         value={categoryId}
-        items={categoryItems}
-        onValueChange={(v) => {
-          setCategoryId((v as string) ?? ALL_CATEGORIES);
+        searchable={visibleCategories.length > 8}
+        className="col-span-2 w-full md:col-span-1"
+        onChange={(v) => {
+          setCategoryId(v || ALL_CATEGORIES);
           setPage(1);
         }}
-      >
-        <SelectTrigger aria-label={t.history.category} className="col-span-2 w-full md:col-span-1">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          <SelectItem value={ALL_CATEGORIES}>{t.history.allCategories}</SelectItem>
-          {visibleCategories.map((c) => (
-            <SelectItem key={c.id} value={c.id}>
-              <span className="size-2.5 rounded-full" style={{ background: c.color }} />
-              {category(c.name)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        options={[
+          { value: ALL_CATEGORIES, label: t.history.allCategories },
+          ...visibleCategories.map((c) => ({
+            value: c.id,
+            label: category(c.name),
+            icon: <span className="size-3 rounded-full" style={{ background: c.color }} />,
+          })),
+        ]}
+      />
 
-      <Select
+      <Picker
+        ariaLabel={t.history.sortBy}
         value={sortBy}
-        items={sortItems}
-        onValueChange={(v) => {
-          setSortBy((v as SortBy) ?? "date");
+        leading={<ArrowUpDown className="size-4 text-muted-foreground" />}
+        onChange={(v) => {
+          setSortBy((v as SortBy) || "date");
           setPage(1);
         }}
-      >
-        <SelectTrigger aria-label={t.history.sortBy} className="w-full">
-          <ArrowUpDown className="size-4 text-muted-foreground" />
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          {sortItems.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        options={sortItems}
+      />
 
-      <Select
+      <Picker
+        ariaLabel={t.history.order}
         value={sortOrder}
-        items={[
+        onChange={(v) => {
+          setSortOrder((v as SortOrder) || "desc");
+          setPage(1);
+        }}
+        options={[
           { value: "desc", label: orderLabels.desc },
           { value: "asc", label: orderLabels.asc },
         ]}
-        onValueChange={(v) => {
-          setSortOrder((v as SortOrder) ?? "desc");
-          setPage(1);
-        }}
-      >
-        <SelectTrigger aria-label={t.history.order} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          <SelectItem value="desc">{orderLabels.desc}</SelectItem>
-          <SelectItem value="asc">{orderLabels.asc}</SelectItem>
-        </SelectContent>
-      </Select>
+      />
 
-      <Select
+      <Picker
+        ariaLabel={t.history.rowsPerPage}
         value={String(pageSize)}
-        items={pageSizeItems}
-        onValueChange={(v) => {
+        onChange={(v) => {
           setPageSize(Number(v) || 10);
           setPage(1);
         }}
-      >
-        <SelectTrigger aria-label={t.history.rowsPerPage} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
-          {pageSizeItems.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        options={pageSizeItems}
+      />
 
       <DatePicker
         value={fromDate}

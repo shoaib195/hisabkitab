@@ -32,7 +32,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, Segmented } from "@/components/ui/field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Picker } from "@/components/ui/picker";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { SidePanel, PanelIcon } from "@/components/ui/side-panel";
@@ -94,7 +94,13 @@ function Section({
         tone === "danger" ? "border-destructive/30" : "border-border/70"
       )}
     >
-      <header className="flex items-start gap-3 border-b border-border/60 px-5 py-4 sm:px-6">
+      {tone !== "danger" && <h2 className="sr-only lg:hidden">{title}</h2>}
+      <header
+        className={cn(
+          "items-start gap-3 border-b border-border/60 px-4 py-3.5 sm:px-6 sm:py-4",
+          tone === "danger" ? "flex" : "hidden lg:flex"
+        )}
+      >
         <span
           className={cn(
             "flex size-10 shrink-0 items-center justify-center rounded-xl",
@@ -108,7 +114,7 @@ function Section({
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
       </header>
-      <div className="px-5 py-5 sm:px-6">{children}</div>
+      <div className="px-4 py-4 sm:px-6 sm:py-5">{children}</div>
     </section>
   );
 }
@@ -396,10 +402,14 @@ export function SettingsView() {
     lang === "ur" ? (t.currencies[code] ?? code) : `${t.currencies[code] ?? code} (${code})`;
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <div className="mx-auto grid max-w-5xl gap-3 sm:gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       {/* Section navigation */}
       <nav aria-label={t.nav.settings} className="lg:sticky lg:top-24 lg:self-start">
-        <div role="tablist" aria-orientation="vertical" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
+        <div
+          role="tablist"
+          aria-orientation="horizontal"
+          className="grid grid-cols-4 gap-1 rounded-2xl border border-border/70 bg-card p-1 lg:grid-cols-1 lg:gap-1.5 lg:border-0 lg:bg-transparent lg:p-0"
+        >
           {tabs.map((item) => {
             const active = tab === item.key;
             return (
@@ -412,14 +422,14 @@ export function SettingsView() {
                 aria-controls={`panel-${item.key}`}
                 onClick={() => setTab(item.key)}
                 className={cn(
-                  "flex h-11 shrink-0 items-center gap-2.5 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition-colors duration-200 lg:w-full",
+                  "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-semibold transition-colors duration-200 sm:text-xs lg:min-h-11 lg:flex-row lg:justify-start lg:gap-2.5 lg:px-4 lg:text-sm",
                   active
-                    ? "bg-navy text-navy-foreground shadow-[0_8px_20px_-12px_rgb(11_27_51/0.7)] dark:bg-white/10"
-                    : "border border-border/70 bg-card text-muted-foreground hover:text-foreground lg:border-transparent lg:bg-transparent lg:hover:bg-muted"
+                    ? "bg-navy text-navy-foreground shadow-sm dark:bg-white/10"
+                    : "text-muted-foreground hover:text-foreground lg:hover:bg-muted"
                 )}
               >
-                <item.icon className={cn("size-[18px]", active && "text-emerald-300 dark:text-primary")} aria-hidden />
-                {item.label}
+                <item.icon className={cn("size-4 lg:size-[18px]", active && "text-emerald-300 dark:text-primary")} aria-hidden />
+                <span className="max-w-full truncate">{item.label}</span>
               </button>
             );
           })}
@@ -432,9 +442,9 @@ export function SettingsView() {
           <div id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" className="page-enter space-y-5">
             <Section title={t.settings.profile.title} description={t.settings.profile.description} icon={User}>
               <form onSubmit={saveProfile} noValidate className="space-y-6">
-                <div className="flex flex-col items-center gap-5 rounded-2xl bg-muted/50 p-5 sm:flex-row">
+                <div className="flex flex-col items-center gap-4 rounded-2xl bg-muted/50 p-4 sm:flex-row sm:gap-5 sm:p-5">
                   <div className="relative">
-                    <Avatar className="size-24 ring-4 ring-card">
+                    <Avatar className="size-20 ring-4 ring-card sm:size-24">
                       <AvatarImage src={image || undefined} alt="" />
                       <AvatarFallback className="bg-navy-gradient text-2xl font-bold text-white">{initialsOf(name)}</AvatarFallback>
                     </Avatar>
@@ -478,11 +488,11 @@ export function SettingsView() {
                     {t.settings.profile.emailWarn}
                   </p>
                 )}
-                <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-5 sm:flex-row sm:justify-end">
-                  <Button type="button" variant="ghost" disabled={!profileDirty || savingProfile} onClick={resetProfile}>
+                <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:justify-end">
+                  <Button type="button" variant="ghost" className="h-12 sm:h-11" disabled={!profileDirty || savingProfile} onClick={resetProfile}>
                     {t.common.discard}
                   </Button>
-                  <Button type="submit" disabled={!profileDirty || savingProfile} className="sm:min-w-40">
+                  <Button type="submit" disabled={!profileDirty || savingProfile} className="h-12 w-full sm:h-11 sm:w-auto sm:min-w-40">
                     {savingProfile ? <Loader2 className="animate-spin" /> : <Save />}
                     {savingProfile ? t.common.saving : t.common.save}
                   </Button>
@@ -511,41 +521,30 @@ export function SettingsView() {
                 </Field>
 
                 <div className="grid gap-5 sm:grid-cols-2">
-                  <Field label={t.settings.display.currency} htmlFor="pref-currency">
-                    <Select
+                  <Field label={t.settings.display.currency}>
+                    <Picker
+                      ariaLabel={t.settings.display.currency}
                       value={prefs.currency}
-                      items={SUPPORTED_CURRENCIES.map((c) => ({ value: c.code, label: currencyLabel(c.code) }))}
-                      onValueChange={(v) => setPrefs((p) => ({ ...p, currency: (v as string) ?? p.currency }))}
-                    >
-                      <SelectTrigger id="pref-currency" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        {SUPPORTED_CURRENCIES.map((c) => (
-                          <SelectItem key={c.code} value={c.code}>
-                            {currencyLabel(c.code)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      searchable
+                      onChange={(v) => setPrefs((p) => ({ ...p, currency: v || p.currency }))}
+                      options={SUPPORTED_CURRENCIES.map((c) => ({
+                        value: c.code,
+                        label: currencyLabel(c.code),
+                        description: c.code,
+                      }))}
+                    />
                   </Field>
-                  <Field label={t.settings.display.dateFormat} htmlFor="pref-date-format">
-                    <Select
+                  <Field label={t.settings.display.dateFormat}>
+                    <Picker
+                      ariaLabel={t.settings.display.dateFormat}
                       value={prefs.dateFormat}
-                      items={DATE_FORMATS.map((d) => ({ value: d, label: date(new Date(), d) }))}
-                      onValueChange={(v) => setPrefs((p) => ({ ...p, dateFormat: (v as string) ?? p.dateFormat }))}
-                    >
-                      <SelectTrigger id="pref-date-format" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        {DATE_FORMATS.map((d) => (
-                          <SelectItem key={d} value={d}>
-                            <span className="num">{date(new Date(), d)}</span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      onChange={(v) => setPrefs((p) => ({ ...p, dateFormat: v || p.dateFormat }))}
+                      options={DATE_FORMATS.map((d) => ({
+                        value: d,
+                        label: <span className="num">{date(new Date(), d)}</span>,
+                        description: d,
+                      }))}
+                    />
                   </Field>
                 </div>
 
@@ -624,7 +623,7 @@ export function SettingsView() {
             {/* Sticky save bar appears only when there are unsaved changes */}
             <div
               className={cn(
-                "sticky bottom-24 z-10 flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/95 p-3 shadow-lift backdrop-blur transition-all duration-300 lg:bottom-6",
+                "sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/95 p-3 shadow-lift backdrop-blur transition-all duration-300 lg:bottom-6",
                 prefsDirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
               )}
               aria-hidden={!prefsDirty}
@@ -633,9 +632,10 @@ export function SettingsView() {
                 <CircleAlert className="size-4 text-savings" />
                 <span className="hidden sm:inline">{t.settings.unsaved}</span>
               </p>
-              <div className="flex gap-2">
+              <div className="flex min-w-0 flex-1 justify-end gap-2">
                 <Button
                   variant="ghost"
+                  className="h-11"
                   disabled={savingPrefs}
                   onClick={() => {
                     setPrefs(savedPrefs);
@@ -644,7 +644,7 @@ export function SettingsView() {
                 >
                   {t.common.discard}
                 </Button>
-                <Button onClick={savePreferences} disabled={savingPrefs || !prefsDirty}>
+                <Button className="h-11 flex-1 sm:flex-none" onClick={savePreferences} disabled={savingPrefs || !prefsDirty}>
                   {savingPrefs ? <Loader2 className="animate-spin" /> : <Save />}
                   {savingPrefs ? t.common.saving : t.settings.savePrefs}
                 </Button>
@@ -668,7 +668,7 @@ export function SettingsView() {
                 <Field label={t.settings.security.confirm} htmlFor="pw-confirm" error={em(passwordErrors.confirmPassword)} errorId="pw-confirm-error">
                   <PasswordInput id="pw-confirm" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} aria-invalid={!!passwordErrors.confirmPassword} />
                 </Field>
-                <Button type="submit" disabled={savingPassword} className="w-full sm:w-auto">
+                <Button type="submit" disabled={savingPassword} className="h-12 w-full sm:h-11 sm:w-auto">
                   {savingPassword ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
                   {savingPassword ? t.settings.security.updating : t.settings.security.update}
                 </Button>
