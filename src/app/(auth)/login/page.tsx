@@ -35,6 +35,7 @@ function LoginForm() {
   const prefillEmail = searchParams.get("email") ?? "";
   const verified = searchParams.get("verified") === "1";
   const reset = searchParams.get("reset") === "1";
+  const removed = searchParams.get("removed") === "1";
   const [submitting, setSubmitting] = React.useState(false);
 
   const {
@@ -63,8 +64,9 @@ function LoginForm() {
     }
     if (verified) toast.success(t.auth.verifiedToast);
     if (reset) toast.success(t.auth.resetToast);
+    if (removed) toast.error(t.auth.accountRemoved);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillEmail, reset, setValue, verified]);
+  }, [prefillEmail, reset, setValue, verified, removed]);
 
   const onSubmit = async (values: LoginInput) => {
     setSubmitting(true);

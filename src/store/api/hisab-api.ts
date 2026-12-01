@@ -175,7 +175,18 @@ export const hisabApi = createApi({
     ),
     getBookShare: build.query<
       {
-        members: { id: string; userId: string; name: string; email: string; joinedAt: string }[];
+        members: {
+          id: string;
+          userId: string;
+          name: string;
+          email: string;
+          joinedAt: string;
+          canTransactions: boolean;
+          canIncome: boolean;
+          canExpense: boolean;
+          canAnalytics: boolean;
+          canSettings: boolean;
+        }[];
         invites: {
           id: string;
           name: string;
@@ -184,6 +195,11 @@ export const hisabApi = createApi({
           status: string;
           createdAt: string;
           expiresAt: string;
+          canTransactions: boolean;
+          canIncome: boolean;
+          canExpense: boolean;
+          canAnalytics: boolean;
+          canSettings: boolean;
         }[];
         activity: { id: string; actorName: string; action: string; summary: string; createdAt: string }[];
       },
@@ -199,7 +215,17 @@ export const hisabApi = createApi({
         emailSent: boolean;
         acceptUrl?: string;
       },
-      { bookId: string; name: string; email: string; phone?: string }
+      {
+        bookId: string;
+        name: string;
+        email: string;
+        phone?: string;
+        canTransactions?: boolean;
+        canIncome?: boolean;
+        canExpense?: boolean;
+        canAnalytics?: boolean;
+        canSettings?: boolean;
+      }
     >({
       query: (body) => ({ url: "/invites", method: "POST", body }),
       invalidatesTags: ["Invites", "Notifications"],
@@ -218,6 +244,34 @@ export const hisabApi = createApi({
     removeBookMember: build.mutation<{ id: string }, string>({
       query: (id) => ({ url: `/invites/members/${id}`, method: "DELETE" }),
       invalidatesTags: ["Invites", "Books", "Notifications"],
+    }),
+    updateBookMember: build.mutation<
+      { id: string },
+      {
+        id: string;
+        canTransactions: boolean;
+        canIncome: boolean;
+        canExpense: boolean;
+        canAnalytics: boolean;
+        canSettings: boolean;
+      }
+    >({
+      query: ({ id, ...body }) => ({ url: `/invites/members/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Invites", "Books", "Notifications"],
+    }),
+    updateBookInvite: build.mutation<
+      { id: string },
+      {
+        id: string;
+        canTransactions: boolean;
+        canIncome: boolean;
+        canExpense: boolean;
+        canAnalytics: boolean;
+        canSettings: boolean;
+      }
+    >({
+      query: ({ id, ...body }) => ({ url: `/invites/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Invites"],
     }),
   }),
 });
@@ -243,4 +297,6 @@ export const {
   useResendBookInviteMutation,
   useRevokeBookInviteMutation,
   useRemoveBookMemberMutation,
+  useUpdateBookMemberMutation,
+  useUpdateBookInviteMutation,
 } = hisabApi;

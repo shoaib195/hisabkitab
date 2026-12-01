@@ -4,13 +4,21 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  BarChart3,
   BookOpen,
+  Check,
   Copy,
   Eye,
   Loader2,
+  Lock,
   Mail,
+  Pencil,
   Phone,
+  ReceiptText,
   Send,
+  Settings2,
   Trash2,
   Users,
 } from "lucide-react";
@@ -18,10 +26,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Picker } from "@/components/ui/picker";
 import { SidePanel, PanelIcon } from "@/components/ui/side-panel";
 import { useBooks } from "@/components/books/use-books";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { normalizeAccessFlags, type AccessFlags } from "@/lib/book-access";
 import { inviteSchema, type InviteInput } from "@/lib/validations/invite";
 import {
   useGetBookShareQuery,
@@ -29,11 +39,13 @@ import {
   useResendBookInviteMutation,
   useRevokeBookInviteMutation,
   useSendBookInviteMutation,
+  useUpdateBookInviteMutation,
+  useUpdateBookMemberMutation,
 } from "@/store/api/hisab-api";
 import { cn } from "@/lib/utils";
 
 export type InviteSection = "invite" | "people" | "history";
-type MemberRow = { id: string; userId: string; name: string; email: string; joinedAt: string };
+type MemberRow = { id: string; userId: string; name: string; email: string; joinedAt: string } & AccessFlags;
 type InviteRow = {
   id: string;
   name: string;
@@ -42,7 +54,7 @@ type InviteRow = {
   status: string;
   createdAt: string;
   expiresAt: string;
-};
+} & AccessFlags;
 
 export function SettingsInvite({ section }: { section: InviteSection }) {
   const { t, f, msg, date } = useLanguage();
@@ -57,27 +69,48 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
   const [confirm, setConfirm] = useState<
     { kind: "member"; id: string; name: string } | { kind: "invite"; id: string; name: string } | null
   >(null);
+  const [editing, setEditing] = useState<{ kind: "member"; row: MemberRow } | { kind: "invite"; row: InviteRow } | null>(
+    null
+  );
+  const [editFlags, setEditFlags] = useState<AccessFlags>(normalizeAccessFlags());
 
   const selectedId = owned.some((b) => b.id === bookId) ? bookId : defaultBookId;
   const { data, isFetching } = useGetBookShareQuery(selectedId, {
     skip: !selectedId,
-    pollingInterval: 12_000,
   });
   const [sendInvite, { isLoading: sending }] = useSendBookInviteMutation();
   const [resendInvite, { isLoading: resending }] = useResendBookInviteMutation();
   const [revokeInvite, { isLoading: revoking }] = useRevokeBookInviteMutation();
   const [removeMember, { isLoading: removing }] = useRemoveBookMemberMutation();
+  const [updateMember, { isLoading: savingMember }] = useUpdateBookMemberMutation();
+  const [updateInvite, { isLoading: savingInvite }] = useUpdateBookInviteMutation();
 
   const {
     register,
     handleSubmit,
     reset,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<InviteInput>({
     resolver: zodResolver(inviteSchema),
-    defaultValues: { bookId: selectedId, name: "", email: "", phone: "" },
+    defaultValues: {
+      bookId: selectedId,
+      name: "",
+      email: "",
+      phone: "",
+      canTransactions: true,
+      canIncome: true,
+      canExpense: true,
+      canAnalytics: true,
+      canSettings: true,
+    },
   });
+  const canTransactions = watch("canTransactions");
+  const canIncome = watch("canIncome");
+  const canExpense = watch("canExpense");
+  const canAnalytics = watch("canAnalytics");
+  const canSettings = watch("canSettings");
 
   useEffect(() => {
     setValue("bookId", selectedId);
@@ -103,7 +136,7 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
   const em = (m?: string) => (m ? msg(m, m) : undefined);
   const pending = (data?.invites ?? []).filter((i) => i.status === "pending");
   const members = data?.members ?? [];
-  const busy = revoking || removing;
+  const busy = revoking || removing || savingMember || savingInvite;
 
   async function copyLink(url: string) {
     try {
@@ -147,9 +180,24 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
                 name: values.name,
                 email: values.email,
                 phone: values.phone || undefined,
+                canTransactions: values.canTransactions,
+                canIncome: values.canIncome,
+                canExpense: values.canExpense,
+                canAnalytics: values.canAnalytics,
+                canSettings: values.canSettings,
               }).unwrap();
               onInviteResult(result);
-              reset({ bookId: selectedId, name: "", email: "", phone: "" });
+              reset({
+                bookId: selectedId,
+                name: "",
+                email: "",
+                phone: "",
+                canTransactions: true,
+                canIncome: true,
+                canExpense: true,
+                canAnalytics: true,
+                canSettings: true,
+              });
             } catch (err) {
               const message = (err as { data?: { error?: string } })?.data?.error;
               toast.error(msg(message, t.common.genericError));
@@ -178,6 +226,22 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
               <Input id="inv-phone" type="tel" dir="ltr" className="ps-11" autoComplete="tel" {...register("phone")} />
             </div>
           </Field>
+          <div className="space-y-3">
+            <div>
+              <p className="text-sm font-semibold">{t.settings.invite.accessTitle}</p>
+              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{t.settings.invite.accessHint}</p>
+            </div>
+            <AccessToggles
+              values={{
+                canTransactions: canTransactions !== false,
+                canIncome: canIncome !== false,
+                canExpense: canExpense !== false,
+                canAnalytics: canAnalytics !== false,
+                canSettings: canSettings !== false,
+              }}
+              onChange={(key, value) => setValue(key, value, { shouldDirty: true })}
+            />
+          </div>
           <Button type="submit" disabled={sending} className="h-12 w-full sm:h-11 sm:w-auto">
             {sending ? <Loader2 className="animate-spin" /> : <Send />}
             {sending ? t.settings.invite.sending : t.settings.invite.send}
@@ -215,8 +279,13 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
                     email={m.email}
                     badge={t.settings.invite.collaborator}
                     onView={() => setViewing({ kind: "member", row: m })}
+                    onEdit={() => {
+                      setEditing({ kind: "member", row: m });
+                      setEditFlags(normalizeAccessFlags(m));
+                    }}
                     onDelete={() => setConfirm({ kind: "member", id: m.id, name: m.name })}
                     viewLabel={t.settings.invite.view}
+                    editLabel={t.settings.invite.edit}
                     deleteLabel={t.settings.invite.delete}
                   />
                 ))}
@@ -229,8 +298,13 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
                     email={inv.email}
                     badge={t.settings.invite.pendingStatus}
                     onView={() => setViewing({ kind: "invite", row: inv })}
+                    onEdit={() => {
+                      setEditing({ kind: "invite", row: inv });
+                      setEditFlags(normalizeAccessFlags(inv));
+                    }}
                     onDelete={() => setConfirm({ kind: "invite", id: inv.id, name: inv.name })}
                     viewLabel={t.settings.invite.view}
+                    editLabel={t.settings.invite.edit}
                     deleteLabel={t.settings.invite.delete}
                   />
                 ))}
@@ -277,6 +351,7 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
             <Detail label={t.settings.invite.status} value={t.settings.invite.collaborator} />
             <Detail label={t.settings.invite.email} value={viewing.row.email} />
             <Detail label={t.settings.invite.joined} value={date(viewing.row.joinedAt)} />
+            <AccessList row={viewing.row} />
           </dl>
         )}
         {viewing?.kind === "invite" && (
@@ -286,6 +361,7 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
               <Detail label={t.settings.invite.email} value={viewing.row.email} />
               {viewing.row.phone ? <Detail label={t.settings.invite.phone} value={viewing.row.phone} /> : null}
               <Detail label={t.settings.invite.expires} value={date(viewing.row.expiresAt)} />
+              <AccessList row={viewing.row} />
             </dl>
             <Button
               className="w-full"
@@ -306,6 +382,53 @@ export function SettingsInvite({ section }: { section: InviteSection }) {
             </Button>
           </div>
         )}
+      </SidePanel>
+
+      <SidePanel
+        open={!!editing}
+        onOpenChange={(open) => {
+          if (!open && !busy) setEditing(null);
+        }}
+        dismissible={!busy}
+        size="sm"
+        title={editing ? f(t.settings.invite.editTitle, { name: editing.row.name }) : t.settings.invite.edit}
+        description={editing?.row.email}
+        icon={
+          <PanelIcon>
+            <Pencil />
+          </PanelIcon>
+        }
+        footer={
+          <div className="flex gap-2.5">
+            <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setEditing(null)}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              className="flex-1"
+              disabled={busy}
+              onClick={async () => {
+                if (!editing) return;
+                try {
+                  if (editing.kind === "member") {
+                    await updateMember({ id: editing.row.id, ...editFlags }).unwrap();
+                  } else {
+                    await updateInvite({ id: editing.row.id, ...editFlags }).unwrap();
+                  }
+                  toast.success(t.settings.invite.accessSaved);
+                  setEditing(null);
+                } catch (err) {
+                  const message = (err as { data?: { error?: string } })?.data?.error;
+                  toast.error(msg(message, t.common.genericError));
+                }
+              }}
+            >
+              {busy ? <Loader2 className="animate-spin" /> : <Check />}
+              {t.common.save}
+            </Button>
+          </div>
+        }
+      >
+        <AccessToggles values={editFlags} onChange={(key, value) => setEditFlags((prev) => ({ ...prev, [key]: value }))} />
       </SidePanel>
 
       <SidePanel
@@ -388,21 +511,91 @@ function PeopleGroup({
   );
 }
 
+function accessItems(t: ReturnType<typeof useLanguage>["t"]) {
+  return [
+    { key: "canTransactions" as const, label: t.settings.invite.accessTransactions, hint: t.settings.invite.accessTransactionsHint, icon: ReceiptText },
+    { key: "canIncome" as const, label: t.settings.invite.accessIncome, hint: t.settings.invite.accessIncomeHint, icon: ArrowDownLeft },
+    { key: "canExpense" as const, label: t.settings.invite.accessExpense, hint: t.settings.invite.accessExpenseHint, icon: ArrowUpRight },
+    { key: "canAnalytics" as const, label: t.settings.invite.accessAnalytics, hint: t.settings.invite.accessAnalyticsHint, icon: BarChart3 },
+    { key: "canSettings" as const, label: t.settings.invite.accessSettings, hint: t.settings.invite.accessSettingsHint, icon: Settings2 },
+  ];
+}
+
+function AccessToggles({
+  values,
+  onChange,
+}: {
+  values: AccessFlags;
+  onChange: (key: keyof AccessFlags, value: boolean) => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className="space-y-3">
+      {accessItems(t).map((item) => (
+        <label
+          key={item.key}
+          className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3"
+        >
+          <span className="flex min-w-0 items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <item.icon className="size-4" />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold">{item.label}</span>
+              <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">{item.hint}</span>
+            </span>
+          </span>
+          <Switch checked={values[item.key] !== false} onCheckedChange={(checked) => onChange(item.key, !!checked)} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function AccessList({ row }: { row: AccessFlags }) {
+  const { t } = useLanguage();
+  const items = accessItems(t).map((item) => ({ on: row[item.key] !== false, label: item.label }));
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{t.settings.invite.accessTitle}</dt>
+      <dd className="mt-2 space-y-1.5">
+        {items.map((item) => (
+          <p key={item.label} className="flex items-center gap-2 text-sm">
+            {item.on ? (
+              <Check className="size-3.5 text-primary" aria-hidden />
+            ) : (
+              <Lock className="size-3.5 text-muted-foreground" aria-hidden />
+            )}
+            <span>{item.label}</span>
+            <span className="text-xs text-muted-foreground">
+              {item.on ? t.settings.invite.accessOn : t.settings.invite.accessOff}
+            </span>
+          </p>
+        ))}
+      </dd>
+    </div>
+  );
+}
+
 function PersonRow({
   name,
   email,
   badge,
   onView,
+  onEdit,
   onDelete,
   viewLabel,
+  editLabel,
   deleteLabel,
 }: {
   name: string;
   email: string;
   badge: string;
   onView: () => void;
+  onEdit: () => void;
   onDelete: () => void;
   viewLabel: string;
+  editLabel: string;
   deleteLabel: string;
 }) {
   return (
@@ -418,6 +611,10 @@ function PersonRow({
         <Button type="button" size="sm" variant="ghost" onClick={onView} aria-label={viewLabel}>
           <Eye className="size-4" />
           <span className="hidden sm:inline">{viewLabel}</span>
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onEdit} aria-label={editLabel}>
+          <Pencil className="size-4" />
+          <span className="hidden sm:inline">{editLabel}</span>
         </Button>
         <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={onDelete} aria-label={deleteLabel}>
           <Trash2 className="size-4" />

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { useTheme } from "next-themes";
-import { ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
+import { ChevronsUpDown, Lock, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -19,6 +19,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useGetProfileQuery } from "@/store/api/hisab-api";
 import { clearCredentials } from "@/store/slices/auth-slice";
 import { initialsOf } from "@/components/layout/nav-config";
+import { useNavLock } from "@/components/layout/app-nav-item";
 
 function useCurrentUser() {
   const authUser = useAppSelector((s) => s.auth.user);
@@ -33,6 +34,7 @@ function MenuBody() {
   const { theme, setTheme } = useTheme();
   const dispatch = useAppDispatch();
   const { name, email } = useCurrentUser();
+  const settingsLock = useNavLock("settings");
 
   const themes = [
     { value: "light", icon: Sun, label: t.common.light },
@@ -71,10 +73,17 @@ function MenuBody() {
         </div>
       </div>
       <DropdownMenuSeparator />
-      <DropdownMenuItem render={<Link href="/settings" />}>
-        <Settings className="size-4" />
-        {t.nav.settings}
-      </DropdownMenuItem>
+      {settingsLock.locked ? (
+        <DropdownMenuItem onClick={settingsLock.onLocked}>
+          <Lock className="size-4" />
+          {t.nav.settings}
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem render={<Link href="/settings" />}>
+          <Settings className="size-4" />
+          {t.nav.settings}
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         variant="destructive"
         onClick={() => {

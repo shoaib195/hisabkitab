@@ -45,6 +45,15 @@ async function sumByType(
   return toNumber(row?.total);
 }
 
+async function sumAllByType(bookId: string, type: "income" | "expense") {
+  const [row] = await db
+    .select({ total: sum(transactions.amount) })
+    .from(transactions)
+    .where(and(eq(transactions.bookId, bookId), eq(transactions.type, type)));
+
+  return toNumber(row?.total);
+}
+
 export async function getDashboardStats(
   userId: string,
   bookId: string,
@@ -72,8 +81,8 @@ export async function getDashboardStats(
     sumByType(userId, bookId, "expense", from, to),
     sumByType(userId, bookId, "income", previousFrom, previousTo),
     sumByType(userId, bookId, "expense", previousFrom, previousTo),
-    sumByType(userId, bookId, "income", new Date(0), new Date()),
-    sumByType(userId, bookId, "expense", new Date(0), new Date()),
+    sumAllByType(bookId, "income"),
+    sumAllByType(bookId, "expense"),
     sumByType(userId, bookId, "income", getDateRange("this_month").from, getDateRange("this_month").to),
     sumByType(userId, bookId, "expense", getDateRange("this_month").from, getDateRange("this_month").to),
   ]);

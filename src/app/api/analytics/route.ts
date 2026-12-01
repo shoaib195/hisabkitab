@@ -1,12 +1,13 @@
 import { jsonError, jsonOk, requireSessionUser } from "@/lib/api";
 import { getAnalyticsSummary } from "@/lib/analytics";
-import { requireActiveBook } from "@/lib/books";
+import { requireActiveBook, requirePermission } from "@/lib/books";
 import { DateRangeKey } from "@/lib/date-ranges";
 
 export async function GET(request: Request) {
   try {
     const user = await requireSessionUser(request);
     const book = await requireActiveBook(request, user.id);
+    requirePermission(book, "analytics");
     const { searchParams } = new URL(request.url);
     const range = (searchParams.get("range") || "this_month") as DateRangeKey;
     const from = searchParams.get("from")

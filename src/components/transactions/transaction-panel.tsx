@@ -15,6 +15,7 @@ import { SidePanel, PanelIcon } from "@/components/ui/side-panel";
 import { DatePicker } from "@/components/shared/date-picker";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
+import { useBookAccess } from "@/components/books/use-book-access";
 import { useGetProfileQuery } from "@/store/api/hisab-api";
 
 interface Category {
@@ -50,6 +51,7 @@ export function TransactionPanel({
   presetType?: "income" | "expense";
 }) {
   const { t, msg, category, payment } = useLanguage();
+  const { can, deny } = useBookAccess();
   const { data: profile } = useGetProfileQuery();
   const currency = profile?.preferences.currency ?? "PKR";
   // Categories are cached per type; `catsFor` records which type they belong to.
@@ -169,6 +171,14 @@ export function TransactionPanel({
           size="lg"
           value={type}
           onChange={(v) => {
+            if (v === "income" && !can("income")) {
+              deny("income");
+              return;
+            }
+            if (v === "expense" && !can("expense")) {
+              deny("expense");
+              return;
+            }
             setValue("type", v, { shouldDirty: true });
             setValue("categoryId", "");
           }}

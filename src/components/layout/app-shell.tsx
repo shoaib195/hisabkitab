@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -7,6 +8,8 @@ import { AppHeader } from "@/components/layout/app-header";
 import { BookContentSkeleton } from "@/components/layout/book-content-skeleton";
 import { useBookSwitchGate } from "@/components/layout/book-switch-gate";
 import { CreateBookScreen } from "@/components/books/create-book-screen";
+import { useBookLiveSync } from "@/components/books/use-book-live-sync";
+import { useBookAccess } from "@/components/books/use-book-access";
 import { useBooks } from "@/components/books/use-books";
 import { TransactionPanel } from "@/components/transactions/transaction-panel";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -20,9 +23,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const openAdd = useAppSelector((s) => s.ui.addTransactionOpen);
   const presetType = useAppSelector((s) => s.ui.addTransactionType);
   const { books, active, isLoading, switching } = useBooks();
+  useBookLiveSync();
+  const { can } = useBookAccess();
   const hasBook = books.length > 0;
   const bookScoped = !pathname.startsWith("/settings");
   useBookSwitchGate();
+
+  useEffect(() => {
+    if (openAdd && !can("income") && !can("expense")) dispatch(closeAddTransaction());
+  }, [can, dispatch, openAdd]);
 
   const showPaneSkeleton = isLoading || (bookScoped && hasBook && switching);
 

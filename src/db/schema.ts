@@ -277,6 +277,11 @@ export const bookMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: bookMemberRoleEnum("role").default("collaborator").notNull(),
+    canTransactions: boolean("can_transactions").default(true).notNull(),
+    canIncome: boolean("can_income").default(true).notNull(),
+    canExpense: boolean("can_expense").default(true).notNull(),
+    canAnalytics: boolean("can_analytics").default(true).notNull(),
+    canSettings: boolean("can_settings").default(true).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -308,6 +313,11 @@ export const bookInvites = pgTable(
     acceptedUserId: uuid("accepted_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
+    canTransactions: boolean("can_transactions").default(true).notNull(),
+    canIncome: boolean("can_income").default(true).notNull(),
+    canExpense: boolean("can_expense").default(true).notNull(),
+    canAnalytics: boolean("can_analytics").default(true).notNull(),
+    canSettings: boolean("can_settings").default(true).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -341,6 +351,13 @@ export const bookActivity = pgTable(
     index("book_activity_book_created_idx").on(table.bookId, table.createdAt),
   ]
 );
+
+export const blockedEmails = pgTable("blocked_emails", {
+  email: text("email").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
 
 export const rateLimits = pgTable(
   "rate_limits",

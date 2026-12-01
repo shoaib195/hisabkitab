@@ -130,7 +130,8 @@ export async function PATCH(request: Request) {
     }
 
     if (action === "delete") {
-      await db.delete(users).where(eq(users.id, sessionUser.id));
+      const { permanentlyDeleteUser } = await import("@/lib/account");
+      await permanentlyDeleteUser(sessionUser.id);
       return jsonOk({ message: "Account deleted" });
     }
 

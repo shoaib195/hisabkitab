@@ -3,13 +3,14 @@ import { and, asc, eq, gte, ilike, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import { categories, transactions } from "@/db/schema";
 import { jsonError, requireSessionUser } from "@/lib/api";
-import { requireActiveBook } from "@/lib/books";
+import { requireActiveBook, requirePermission } from "@/lib/books";
 import { format } from "date-fns";
 
 export async function GET(request: Request) {
   try {
     const user = await requireSessionUser(request);
     const book = await requireActiveBook(request, user.id);
+    requirePermission(book, "transactions");
     const { searchParams } = new URL(request.url);
 
     const type = searchParams.get("type") || "all";

@@ -11,13 +11,17 @@ import {
   users,
   type Book,
 } from "@/db/schema";
+import { assertEmailNotBlocked, blockEmail, permanentlyDeleteUser } from "@/lib/account";
 import { jsonError } from "@/lib/api";
+import { normalizeAccessFlags, type AccessFlags } from "@/lib/book-access";
+import { touchBook } from "@/lib/book-sync";
 import { ensureDefaultCategories } from "@/lib/categories";
-import { appBaseUrl, EmailSendError, sendBookInviteEmail } from "@/lib/email";
+import { appBaseUrl, sendBookInviteEmail } from "@/lib/email";
 import { createNotification } from "@/lib/notifications";
 import type { InviteInput } from "@/lib/validations/invite";
 
-const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const INVITE_TTL_DAYS = 3;
+const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
 const MAX_PENDING_PER_BOOK = 20;
 
 export function hashInviteToken(token: string) {
@@ -38,6 +42,7 @@ export async function logBookActivity(input: {
     action: input.action,
     summary: input.summary,
   });
+  await touchBook(input.bookId);
 }
 
 export async function sendBookInvite(
@@ -49,6 +54,8 @@ export async function sendBookInvite(
   if (email === owner.email.toLowerCase()) {
     throw jsonError("You can't invite yourself", 400);
   }
+
+  await assertEmailNotBlocked(email, "This person was removed and can't be invited again.");
 
   const [existingUser] = await db
     .select({ id: users.id })
@@ -91,6 +98,8 @@ export async function sendBookInvite(
   let inviteId = pending?.id;
   const createdNew = !pending;
 
+  const access = normalizeAccessFlags(input);
+
   if (pending) {
     await db
       .update(bookInvites)
@@ -99,6 +108,7 @@ export async function sendBookInvite(
         phone,
         tokenHash: hashInviteToken(token),
         expiresAt,
+        ...access,
       })
       .where(eq(bookInvites.id, pending.id));
   } else {
@@ -112,6 +122,7 @@ export async function sendBookInvite(
         phone,
         tokenHash: hashInviteToken(token),
         expiresAt,
+        ...access,
       })
       .returning({ id: bookInvites.id });
     inviteId = row.id;
@@ -130,17 +141,11 @@ export async function sendBookInvite(
     });
     emailSent = true;
   } catch (error) {
-    const sendError = error instanceof EmailSendError ? error : null;
-    console.warn("[invite] email to invitee failed", sendError?.message || error);
-
-    if (sendError?.isTestModeRecipient) {
-      console.warn(`[invite] Resend test mode — invite saved for ${email}. Accept URL: ${acceptUrl}`);
-    } else {
-      if (createdNew && inviteId) {
-        await db.delete(bookInvites).where(eq(bookInvites.id, inviteId));
-      }
-      throw jsonError("Couldn't send the invite email. Please try again.", 502);
+    console.warn("[invite] email to invitee failed", error);
+    if (createdNew && inviteId) {
+      await db.delete(bookInvites).where(eq(bookInvites.id, inviteId));
     }
+    throw jsonError("Couldn't send the invite email. Please try again.", 502);
   }
 
   await logBookActivity({
@@ -218,6 +223,8 @@ export async function acceptInvite(
   if (row.status !== "pending") throw jsonError("This invite is no longer valid", 410);
   if (row.expiresAt.getTime() < Date.now()) throw jsonError("This invite has expired", 410);
 
+  await assertEmailNotBlocked(row.email, "This person was removed and can't be invited again.");
+
   const [existing] = await db
     .select()
     .from(users)
@@ -267,6 +274,11 @@ export async function acceptInvite(
       bookId: row.bookId,
       userId,
       role: "collaborator",
+      canTransactions: row.canTransactions,
+      canIncome: row.canIncome,
+      canExpense: row.canExpense,
+      canAnalytics: row.canAnalytics,
+      canSettings: row.canSettings,
     });
   }
 
@@ -315,6 +327,11 @@ export async function listBookSharing(ownerId: string, bookId: string) {
       name: users.name,
       email: users.email,
       joinedAt: bookMembers.createdAt,
+      canTransactions: bookMembers.canTransactions,
+      canIncome: bookMembers.canIncome,
+      canExpense: bookMembers.canExpense,
+      canAnalytics: bookMembers.canAnalytics,
+      canSettings: bookMembers.canSettings,
     })
     .from(bookMembers)
     .innerJoin(users, eq(bookMembers.userId, users.id))
@@ -330,6 +347,11 @@ export async function listBookSharing(ownerId: string, bookId: string) {
       status: bookInvites.status,
       createdAt: bookInvites.createdAt,
       expiresAt: bookInvites.expiresAt,
+      canTransactions: bookInvites.canTransactions,
+      canIncome: bookInvites.canIncome,
+      canExpense: bookInvites.canExpense,
+      canAnalytics: bookInvites.canAnalytics,
+      canSettings: bookInvites.canSettings,
     })
     .from(bookInvites)
     .where(and(eq(bookInvites.bookId, bookId), eq(bookInvites.inviterId, ownerId)))
@@ -383,6 +405,11 @@ export async function resendInvite(owner: { id: string; name: string; email: str
     name: row.name,
     email: row.email,
     phone: row.phone ?? "",
+    canTransactions: row.canTransactions,
+    canIncome: row.canIncome,
+    canExpense: row.canExpense,
+    canAnalytics: row.canAnalytics,
+    canSettings: row.canSettings,
   });
 }
 
@@ -406,8 +433,6 @@ export async function removeBookMember(ownerId: string, memberId: string) {
   if (!row || row.ownerUserId !== ownerId) throw jsonError("Member not found", 404);
   if (row.userId === ownerId) throw jsonError("You can't remove yourself", 400);
 
-  await db.delete(bookMembers).where(eq(bookMembers.id, memberId));
-
   const [owner] = await db.select({ name: users.name }).from(users).where(eq(users.id, ownerId)).limit(1);
 
   await logBookActivity({
@@ -421,17 +446,73 @@ export async function removeBookMember(ownerId: string, memberId: string) {
   await createNotification({
     userId: ownerId,
     title: "Member removed",
-    message: `${row.name} no longer has access to ${row.bookName}.`,
-    type: "warning",
-  });
-  await createNotification({
-    userId: row.userId,
-    title: "Access removed",
-    message: `You no longer have access to ${row.bookName}.`,
+    message: `${row.name} was permanently deleted from Hisab Kitab.`,
     type: "warning",
   });
 
+  await blockEmail(row.email);
+  const wiped = await permanentlyDeleteUser(row.userId);
+  if (!wiped) throw jsonError("Couldn't delete this account from the database", 500);
+
   return { id: memberId };
+}
+
+export async function updateMemberAccess(ownerId: string, memberId: string, flags: AccessFlags) {
+  const [row] = await db
+    .select({
+      memberId: bookMembers.id,
+      userId: bookMembers.userId,
+      bookId: bookMembers.bookId,
+      bookName: books.name,
+      ownerUserId: books.userId,
+      name: users.name,
+    })
+    .from(bookMembers)
+    .innerJoin(books, eq(bookMembers.bookId, books.id))
+    .innerJoin(users, eq(bookMembers.userId, users.id))
+    .where(eq(bookMembers.id, memberId))
+    .limit(1);
+
+  if (!row || row.ownerUserId !== ownerId) throw jsonError("Member not found", 404);
+  if (row.userId === ownerId) throw jsonError("You can't edit your own access this way", 400);
+
+  const access = normalizeAccessFlags(flags);
+  await db.update(bookMembers).set(access).where(eq(bookMembers.id, memberId));
+
+  const [owner] = await db.select({ name: users.name }).from(users).where(eq(users.id, ownerId)).limit(1);
+  await logBookActivity({
+    bookId: row.bookId,
+    actorId: ownerId,
+    actorName: owner?.name ?? "Owner",
+    action: "member.updated",
+    summary: `${owner?.name ?? "Owner"} updated ${row.name}'s access on ${row.bookName}`,
+  });
+  await touchBook(row.bookId);
+
+  return { id: memberId, ...access };
+}
+
+export async function updateInviteAccess(ownerId: string, inviteId: string, flags: AccessFlags) {
+  const [row] = await db
+    .select()
+    .from(bookInvites)
+    .where(and(eq(bookInvites.id, inviteId), eq(bookInvites.inviterId, ownerId)))
+    .limit(1);
+  if (!row) throw jsonError("Invite not found", 404);
+  if (row.status !== "pending") throw jsonError("Only pending invites can be edited", 400);
+
+  const access = normalizeAccessFlags(flags);
+  await db.update(bookInvites).set(access).where(eq(bookInvites.id, inviteId));
+  await logBookActivity({
+    bookId: row.bookId,
+    actorId: ownerId,
+    actorName: "Owner",
+    action: "invite.updated",
+    summary: `Access for ${row.name} was updated`,
+  });
+  await touchBook(row.bookId);
+
+  return { id: inviteId, ...access };
 }
 
 export async function revokeInvite(ownerId: string, inviteId: string) {

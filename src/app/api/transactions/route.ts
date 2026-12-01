@@ -19,7 +19,7 @@ import {
   requireSessionUser,
   withOriginGuard,
 } from "@/lib/api";
-import { notifyBookOwner, requireActiveBook } from "@/lib/books";
+import { notifyBookOwner, requireActiveBook, requirePermission } from "@/lib/books";
 import { logBookActivity } from "@/lib/invites";
 import { toCalendarUtc } from "@/lib/timezone";
 import { createNotification } from "@/lib/notifications";
@@ -32,6 +32,7 @@ export async function GET(request: Request) {
   try {
     const user = await requireSessionUser(request);
     const book = await requireActiveBook(request, user.id);
+    requirePermission(book, "transactions");
     const { searchParams } = new URL(request.url);
     const parsed = transactionQuerySchema.safeParse(
       Object.fromEntries(searchParams.entries())
@@ -152,6 +153,8 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message || "Invalid input");
     }
+
+    requirePermission(book, parsed.data.type === "income" ? "income" : "expense");
 
     const [row] = await db
       .insert(transactions)

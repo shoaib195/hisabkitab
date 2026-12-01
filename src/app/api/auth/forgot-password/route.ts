@@ -27,24 +27,20 @@ export async function POST(request: Request) {
     }
 
     const [user] = await db
-      .select()
+      .select({ id: users.id, name: users.name, email: users.email })
       .from(users)
       .where(eq(users.email, email))
       .limit(1);
 
-    // Always return success to avoid email enumeration
     if (!user) {
-      return jsonOk({
-        message: "If an account exists, a reset code has been sent.",
-        email,
-      });
+      return jsonError("No account found with this email.", 404);
     }
 
     const otp = await createOtp(email, "password_reset");
     await sendPasswordResetOtpEmail(email, user.name, otp, requestLocation(request));
 
     return jsonOk({
-      message: "If an account exists, a reset code has been sent.",
+      message: "A reset code has been sent to your email.",
       email,
     });
   } catch (error) {

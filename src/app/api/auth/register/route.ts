@@ -7,6 +7,7 @@ import { ensureDefaultCategories } from "@/lib/categories";
 import { sendVerificationOtpEmail } from "@/lib/email";
 import { createOtp } from "@/lib/otp";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { assertEmailNotBlocked } from "@/lib/account";
 import { jsonCreated, jsonError, withOriginGuard } from "@/lib/api";
 import { registerSchema } from "@/lib/validations/auth";
 import { getClientIp } from "@/lib/security";
@@ -55,6 +56,8 @@ export async function POST(request: Request) {
       return jsonError("An account with this email already exists", 409);
     }
 
+    await assertEmailNotBlocked(email, "This email can't be used to create an account.");
+
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
 
     const [user] = await db
@@ -82,6 +85,7 @@ export async function POST(request: Request) {
       email: user.email,
     });
   } catch (error) {
+    if (error instanceof Response) return error;
     console.error("[register]", error);
     return jsonError("Unable to create account. Please try again.", 500);
   }

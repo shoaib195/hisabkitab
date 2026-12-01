@@ -2,9 +2,16 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bookMembers, books, transactions, type Book } from "@/db/schema";
 import { jsonError } from "@/lib/api";
+import {
+  FULL_BOOK_PERMISSIONS,
+  hasBookAccess,
+  type BookPermissionKey,
+  type BookPermissions,
+} from "@/lib/book-access";
 import type { BookInput } from "@/lib/validations/book";
 
 export type BookRole = "owner" | "collaborator";
+export type { BookPermissionKey, BookPermissions };
 
 export type PublicBook = {
   id: string;
@@ -14,9 +21,16 @@ export type PublicBook = {
   color: string;
   createdAt: string;
   role: BookRole;
+  permissions: BookPermissions;
 };
 
-export function toPublicBook(row: Book, role: BookRole = "owner"): PublicBook {
+export type BookWithAccess = Book & { role: BookRole; permissions: BookPermissions };
+
+export function toPublicBook(
+  row: Book,
+  role: BookRole = "owner",
+  permissions?: BookPermissions
+): PublicBook {
   return {
     id: row.id,
     name: row.name,
@@ -25,10 +39,11 @@ export function toPublicBook(row: Book, role: BookRole = "owner"): PublicBook {
     color: row.color,
     createdAt: row.createdAt.toISOString(),
     role,
+    permissions: role === "owner" ? FULL_BOOK_PERMISSIONS : (permissions ?? FULL_BOOK_PERMISSIONS),
   };
 }
 
-export async function listBooks(userId: string): Promise<(Book & { role: BookRole })[]> {
+export async function listBooks(userId: string): Promise<BookWithAccess[]> {
   const owned = await db
     .select()
     .from(books)
@@ -36,20 +51,35 @@ export async function listBooks(userId: string): Promise<(Book & { role: BookRol
     .orderBy(books.createdAt);
 
   const sharedRows = await db
-    .select({ book: books })
+    .select({
+      book: books,
+      canTransactions: bookMembers.canTransactions,
+      canIncome: bookMembers.canIncome,
+      canExpense: bookMembers.canExpense,
+      canAnalytics: bookMembers.canAnalytics,
+      canSettings: bookMembers.canSettings,
+    })
     .from(bookMembers)
     .innerJoin(books, eq(bookMembers.bookId, books.id))
     .where(eq(bookMembers.userId, userId))
     .orderBy(desc(bookMembers.createdAt));
 
   const ownedIds = new Set(owned.map((b) => b.id));
-  const shared = sharedRows
-    .map((r) => r.book)
-    .filter((b) => !ownedIds.has(b.id));
+  const shared = sharedRows.filter((r) => !ownedIds.has(r.book.id));
 
-  let rows: (Book & { role: BookRole })[] = [
-    ...owned.map((b) => ({ ...b, role: "owner" as const })),
-    ...shared.map((b) => ({ ...b, role: "collaborator" as const })),
+  let rows: BookWithAccess[] = [
+    ...owned.map((b) => ({ ...b, role: "owner" as const, permissions: FULL_BOOK_PERMISSIONS })),
+    ...shared.map((r) => ({
+      ...r.book,
+      role: "collaborator" as const,
+      permissions: {
+        transactions: r.canTransactions,
+        income: r.canIncome,
+        expense: r.canExpense,
+        analytics: r.canAnalytics,
+        settings: r.canSettings,
+      },
+    })),
   ];
 
   if (owned.length === 0 && shared.length === 0) {
@@ -69,7 +99,7 @@ export async function listBooks(userId: string): Promise<(Book & { role: BookRol
         .update(transactions)
         .set({ bookId: book.id })
         .where(and(eq(transactions.userId, userId), isNull(transactions.bookId)));
-      rows = [{ ...book, role: "owner" }];
+      rows = [{ ...book, role: "owner", permissions: FULL_BOOK_PERMISSIONS }];
     }
   } else if (owned.length > 0) {
     await db
@@ -101,17 +131,46 @@ export async function getBookAccess(userId: string, bookId: string) {
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.userId, userId)))
     .limit(1);
-  if (owned) return { book: owned, role: "owner" as const };
+  if (owned) {
+    return { book: owned, role: "owner" as const, permissions: FULL_BOOK_PERMISSIONS };
+  }
 
   const [member] = await db
-    .select({ book: books })
+    .select({
+      book: books,
+      canTransactions: bookMembers.canTransactions,
+      canIncome: bookMembers.canIncome,
+      canExpense: bookMembers.canExpense,
+      canAnalytics: bookMembers.canAnalytics,
+      canSettings: bookMembers.canSettings,
+    })
     .from(bookMembers)
     .innerJoin(books, eq(bookMembers.bookId, books.id))
     .where(and(eq(bookMembers.bookId, bookId), eq(bookMembers.userId, userId)))
     .limit(1);
-  if (member) return { book: member.book, role: "collaborator" as const };
+  if (member) {
+    return {
+      book: member.book,
+      role: "collaborator" as const,
+      permissions: {
+        transactions: member.canTransactions,
+        income: member.canIncome,
+        expense: member.canExpense,
+        analytics: member.canAnalytics,
+        settings: member.canSettings,
+      } satisfies BookPermissions,
+    };
+  }
 
   return null;
+}
+
+export function requirePermission(
+  access: { role: BookRole; permissions?: BookPermissions },
+  key: BookPermissionKey
+) {
+  if (hasBookAccess(access.role, access.permissions, key)) return;
+  throw jsonError("You don't have access to this", 403, { code: "FORBIDDEN" });
 }
 
 export async function getBookForUser(userId: string, bookId: string) {
@@ -119,7 +178,7 @@ export async function getBookForUser(userId: string, bookId: string) {
   return access?.role === "owner" ? access.book : null;
 }
 
-export async function requireActiveBook(request: Request, userId: string): Promise<Book & { role: BookRole }> {
+export async function requireActiveBook(request: Request, userId: string): Promise<BookWithAccess> {
   const rows = await listBooks(userId);
   if (rows.length === 0) {
     throw jsonError("Create a book first", 409, { code: "BOOK_REQUIRED" });

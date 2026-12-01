@@ -7,6 +7,7 @@ import { users } from "@/db/schema";
 import { loginSchema } from "@/lib/validations/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { DUMMY_HASH } from "@/lib/security";
+import { userAccountExists } from "@/lib/user-exists";
 
 class EmailNotVerifiedError extends CredentialsSignin {
   code = "EMAIL_NOT_VERIFIED";
@@ -108,6 +109,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.emailVerified = user.emailVerified;
       }
 
+      const userId = (token.id ?? token.sub) as string | undefined;
+      if (!userId) return null;
+      if (!(await userAccountExists(userId))) return null;
+
       if (trigger === "update" && session) {
         if (session.name) token.name = session.name;
         if (session.image !== undefined) token.picture = session.image;
@@ -123,6 +128,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     async session({ session, token }) {
+      if (!token?.id) {
+        return { ...session, user: { ...session.user, id: "", email: "", name: "" } };
+      }
       if (session.user && token.id) {
         session.user.id = token.id as string;
         session.user.emailVerified = (token.emailVerified as Date | null) ?? null;

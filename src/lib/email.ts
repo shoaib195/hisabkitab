@@ -1,5 +1,8 @@
+import { existsSync } from "fs";
+import path from "path";
 import { render } from "@react-email/components";
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
+import { EMAIL_LOGO_CID } from "@/emails/components/email-layout";
 import { WelcomeEmail } from "@/emails/welcome";
 import { VerificationOtpEmail } from "@/emails/verification-otp";
 import { PasswordResetOtpEmail } from "@/emails/password-reset-otp";
@@ -8,14 +11,6 @@ import { PasswordChangedEmail } from "@/emails/password-changed";
 import { SecurityAlertEmail } from "@/emails/security-alert";
 import { BookInviteEmail } from "@/emails/book-invite";
 
-function getResend() {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is not configured");
-  }
-  return new Resend(apiKey);
-}
-
 export class EmailSendError extends Error {
   statusCode?: number;
   constructor(message: string, statusCode?: number) {
@@ -23,17 +18,41 @@ export class EmailSendError extends Error {
     this.name = "EmailSendError";
     this.statusCode = statusCode;
   }
+}
 
-  get isTestModeRecipient() {
-    return /only send testing emails/i.test(this.message);
+let transporter: nodemailer.Transporter | null = null;
+
+function smtpAuth() {
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.replace(/\s/g, "");
+  if (!user || !pass) {
+    throw new EmailSendError(
+      "SMTP is not configured. Add SMTP_USER and SMTP_PASS (Gmail App Password) to .env.local."
+    );
   }
+  return { user, pass };
+}
+
+function getTransporter() {
+  if (transporter) return transporter;
+  const { user, pass } = smtpAuth();
+  const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const port = Number(process.env.SMTP_PORT || 587);
+  transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  });
+  return transporter;
 }
 
 function fromAddress() {
-  return (
-    process.env.EMAIL_FROM ||
-    "Hisab Kitab <onboarding@resend.dev>"
-  );
+  const { user } = smtpAuth();
+  const from = process.env.EMAIL_FROM?.trim();
+  if (from && !/resend\.dev|your-gmail@gmail\.com/i.test(from)) return from;
+  const appName = process.env.NEXT_PUBLIC_APP_NAME || "Hisab Kitab";
+  return `${appName} <${user}>`;
 }
 
 export function appBaseUrl() {
@@ -42,6 +61,20 @@ export function appBaseUrl() {
     process.env.AUTH_URL ||
     (process.env.NODE_ENV === "production" ? "https://hisabkitab.app" : "http://localhost:3000");
   return url.replace(/\/$/, "");
+}
+
+function logoAttachment() {
+  const file = path.join(process.cwd(), "src", "emails", "assets", "logo.png");
+  if (!existsSync(file)) return [];
+  return [
+    {
+      filename: "hisabkitab-logo.png",
+      path: file,
+      cid: EMAIL_LOGO_CID,
+      contentType: "image/png",
+      contentDisposition: "inline" as const,
+    },
+  ];
 }
 
 async function sendEmail({
@@ -53,28 +86,20 @@ async function sendEmail({
   subject: string;
   html: string;
 }) {
-  // In development without Resend key, log OTP emails instead of failing hard
-  if (!process.env.RESEND_API_KEY) {
-    console.warn("[email:dev] RESEND_API_KEY missing — email logged only");
-    console.info(`[email:dev] To: ${to} | Subject: ${subject}`);
-    console.info(html.slice(0, 500));
-    return { id: "dev-log" };
-  }
-
-  const resend = getResend();
-  const { data, error } = await resend.emails.send({
-    from: fromAddress(),
-    to,
-    subject,
-    html,
-  });
-
-  if (error) {
+  try {
+    const info = await getTransporter().sendMail({
+      from: fromAddress(),
+      to,
+      subject,
+      html,
+      attachments: logoAttachment(),
+    });
+    return { id: info.messageId };
+  } catch (error) {
+    if (error instanceof EmailSendError) throw error;
     console.error("[email] send failed", error);
-    throw new EmailSendError(error.message || "Failed to send email", error.statusCode ?? undefined);
+    throw new EmailSendError(error instanceof Error ? error.message : "Failed to send email");
   }
-
-  return data;
 }
 
 export async function sendWelcomeEmail(to: string, name: string) {

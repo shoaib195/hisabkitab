@@ -1,19 +1,46 @@
 "use client";
 
-import { useEffect } from "react";
-import { useSession } from "next-auth/react";
+import { useEffect, useRef } from "react";
+import { signOut, useSession } from "next-auth/react";
+import { ACCOUNT_REVOKED_EVENT, isPublicAuthPath } from "@/lib/force-logout";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { clearCredentials, setCredentials } from "@/store/slices/auth-slice";
+
+let loggingOut = false;
+
+function kickToLogin() {
+  if (loggingOut || typeof window === "undefined") return;
+  if (isPublicAuthPath(window.location.pathname)) return;
+  loggingOut = true;
+  void signOut({ callbackUrl: "/login?removed=1" }).finally(() => {
+    loggingOut = false;
+  });
+}
 
 export function AuthHydrator() {
   const { status } = useSession();
   const dispatch = useAppDispatch();
   const expiresAt = useAppSelector((s) => s.auth.expiresAt);
   const accessToken = useAppSelector((s) => s.auth.accessToken);
+  const watchAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const onRevoked = () => {
+      dispatch(clearCredentials());
+      if (typeof window === "undefined") return;
+      if (isPublicAuthPath(window.location.pathname)) return;
+      kickToLogin();
+    };
+    window.addEventListener(ACCOUNT_REVOKED_EVENT, onRevoked);
+    return () => window.removeEventListener(ACCOUNT_REVOKED_EVENT, onRevoked);
+  }, [dispatch]);
 
   useEffect(() => {
     if (status === "unauthenticated") {
       dispatch(clearCredentials());
+      if (typeof window !== "undefined" && !isPublicAuthPath(window.location.pathname)) {
+        kickToLogin();
+      }
       return;
     }
     if (status !== "authenticated") return;
@@ -22,7 +49,12 @@ export function AuthHydrator() {
 
     async function hydrate() {
       const res = await fetch("/api/auth/token", { credentials: "include" });
-      if (!res.ok || cancelled) return;
+      if (cancelled) return;
+      if (res.status === 401) {
+        kickToLogin();
+        return;
+      }
+      if (!res.ok) return;
       const json = await res.json();
       dispatch(
         setCredentials({
@@ -46,6 +78,42 @@ export function AuthHydrator() {
       window.clearInterval(id);
     };
   }, [status, dispatch, accessToken, expiresAt]);
+
+  useEffect(() => {
+    if (status !== "authenticated") {
+      watchAbort.current?.abort();
+      watchAbort.current = null;
+      return;
+    }
+
+    const controller = new AbortController();
+    watchAbort.current?.abort();
+    watchAbort.current = controller;
+
+    async function watch() {
+      while (!controller.signal.aborted) {
+        try {
+          const res = await fetch("/api/auth/watch?wait=1", {
+            credentials: "include",
+            signal: controller.signal,
+            cache: "no-store",
+          });
+          if (controller.signal.aborted) return;
+          if (res.status === 401) {
+            kickToLogin();
+            return;
+          }
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          await new Promise((r) => setTimeout(r, 1_500));
+        }
+      }
+    }
+
+    void watch();
+    return () => controller.abort();
+  }, [status]);
 
   return null;
 }

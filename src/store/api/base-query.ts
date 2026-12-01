@@ -4,6 +4,7 @@ import {
   type FetchArgs,
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
+import { requestForceLogout } from "@/lib/force-logout";
 import { setCredentials, clearCredentials } from "@/store/slices/auth-slice";
 import type { RootState, AppDispatch } from "@/store";
 
@@ -31,6 +32,7 @@ async function refreshAccessToken(dispatch: AppDispatch, api: unknown) {
 
   if (!result.ok) {
     dispatch(clearCredentials());
+    if (result.status === 401) requestForceLogout();
     return null;
   }
 

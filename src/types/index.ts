@@ -1,3 +1,9 @@
+export interface BookPermissions {
+  transactions: boolean;
+  analytics: boolean;
+  settings: boolean;
+}
+
 export interface BookRecord {
   id: string;
   name: string;
@@ -6,6 +12,7 @@ export interface BookRecord {
   color: string;
   createdAt: string;
   role?: "owner" | "collaborator";
+  permissions?: BookPermissions;
 }
 
 export interface SummaryCardData {

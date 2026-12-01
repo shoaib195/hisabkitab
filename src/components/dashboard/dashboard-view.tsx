@@ -30,8 +30,8 @@ import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
 import { useBooks } from "@/components/books/use-books";
 import { useGetDashboardQuery, useGetProfileQuery } from "@/store/api/hisab-api";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { openAddTransaction } from "@/store/slices/ui-slice";
+import { useAppSelector } from "@/store/hooks";
+import { useAddTransaction } from "@/components/books/use-book-access";
 import type { TransactionListItem } from "@/types";
 
 function useGreeting() {
@@ -87,8 +87,8 @@ export function TxRow({
 }
 
 export function DashboardView() {
-  const dispatch = useAppDispatch();
   const { t, lang, money, longDay, msg } = useLanguage();
+  const addTransaction = useAddTransaction();
   const greeting = useGreeting();
   const [range, setRange] = useState<DateRangeKey>("last_3_months");
   const [customFrom, setCustomFrom] = useState<Date>();
@@ -108,7 +108,7 @@ export function DashboardView() {
       to: range === "custom" && customTo ? customTo.toISOString() : undefined,
       bookId: active?.id,
     },
-    { pollingInterval: 30_000, skip: !active }
+    { skip: !active }
   );
 
   const loading = switching || (isFetching && !data);
@@ -240,11 +240,11 @@ export function DashboardView() {
 
           {/* Quick actions */}
           <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            <Button variant="brand" className="w-full sm:w-auto" onClick={() => dispatch(openAddTransaction("income"))}>
+            <Button variant="brand" className="w-full sm:w-auto" onClick={() => addTransaction("income")}>
               <Plus />
               {t.dashboard.addIncome}
             </Button>
-            <Button variant="on-dark" className="w-full sm:w-auto" onClick={() => dispatch(openAddTransaction("expense"))}>
+            <Button variant="on-dark" className="w-full sm:w-auto" onClick={() => addTransaction("expense")}>
               <ArrowUpRight />
               {t.dashboard.addExpense}
             </Button>
@@ -314,7 +314,7 @@ export function DashboardView() {
                 description={t.dashboard.noTxBody}
                 actionLabel={t.nav.newTransaction}
                 actionIcon={Plus}
-                onAction={() => dispatch(openAddTransaction())}
+                onAction={() => addTransaction()}
               />
             )}
             <ul className="-mx-2 stagger">

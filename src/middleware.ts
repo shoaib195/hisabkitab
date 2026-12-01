@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { userAccountExists } from "@/lib/user-exists";
 
 const publicPaths = [
   "/",
@@ -41,6 +42,25 @@ function isPublicApi(pathname: string) {
   );
 }
 
+function expireAuthCookies(request: NextRequest, response: NextResponse) {
+  for (const cookie of request.cookies.getAll()) {
+    if (
+      cookie.name.includes("authjs.session-token") ||
+      cookie.name.includes("next-auth.session-token")
+    ) {
+      response.cookies.set({
+        name: cookie.name,
+        value: "",
+        path: "/",
+        maxAge: 0,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+      });
+    }
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -59,7 +79,13 @@ export async function middleware(request: NextRequest) {
     req: request,
     secret: process.env.AUTH_SECRET,
   });
-  const isAuthenticated = !!token;
+  let isAuthenticated = Boolean(token);
+  let staleSession = false;
+
+  const finish = (response: NextResponse) => {
+    if (staleSession) expireAuthCookies(request, response);
+    return response;
+  };
 
   if (pathname.startsWith("/api")) {
     if (isPublicApi(pathname)) return NextResponse.next();
@@ -69,10 +95,22 @@ export async function middleware(request: NextRequest) {
       ?.startsWith("Bearer ");
 
     if (!isAuthenticated && !hasBearer) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return finish(NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
     }
 
     return NextResponse.next();
+  }
+
+  const userId = token ? String(token.id ?? token.sub ?? "") : "";
+  if (isAuthenticated && userId) {
+    try {
+      if (!(await userAccountExists(userId))) {
+        isAuthenticated = false;
+        staleSession = true;
+      }
+    } catch {
+      // If the lookup blips, keep the cookie — APIs still re-check the user row.
+    }
   }
 
   const isAuthPath = authPaths.some(
@@ -86,16 +124,17 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("callbackUrl", pathname);
-    return NextResponse.redirect(url);
+    if (staleSession) url.searchParams.set("removed", "1");
+    return finish(NextResponse.redirect(url));
   }
 
   if (isAuthenticated && isAuthPath) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
+    return finish(NextResponse.redirect(url));
   }
 
-  return NextResponse.next();
+  return finish(NextResponse.next());
 }
 
 export const config = {

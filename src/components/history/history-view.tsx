@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -27,7 +27,8 @@ import { toast } from "sonner";
 import { apiFetch } from "@/lib/client-api";
 import { hisabApi, useGetProfileQuery } from "@/store/api/hisab-api";
 import { useAppDispatch } from "@/store/hooks";
-import { openAddTransaction } from "@/store/slices/ui-slice";
+import { useAddTransaction } from "@/components/books/use-book-access";
+import { BOOK_SYNC_EVENT } from "@/components/books/use-book-live-sync";
 import { useBooks } from "@/components/books/use-books";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DatePicker } from "@/components/shared/date-picker";
@@ -142,6 +143,7 @@ function TypeAvatar({ tx }: { tx: TransactionListItem }) {
 
 export function HistoryView() {
   const dispatch = useAppDispatch();
+  const addTransaction = useAddTransaction();
   const { t, f, msg, money, date, category, payment } = useLanguage();
   const { data: profile } = useGetProfileQuery();
   const { active, switching } = useBooks();
@@ -168,6 +170,7 @@ export function HistoryView() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const liveReload = useRef(false);
 
   const [editing, setEditing] = useState<TransactionListItem | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -227,9 +230,20 @@ export function HistoryView() {
   }, [filterParams, sortBy, sortOrder, page, pageSize]);
 
   useEffect(() => {
+    const onSync = () => {
+      liveReload.current = true;
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener(BOOK_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(BOOK_SYNC_EVENT, onSync);
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      setLoading(true);
+      const silent = liveReload.current;
+      liveReload.current = false;
+      if (!silent) setLoading(true);
       setError(null);
       try {
         const res = await apiFetch(`/api/transactions?${queryString}`, { signal: controller.signal });
@@ -644,7 +658,7 @@ export function HistoryView() {
               description={t.history.noneBody}
               actionLabel={t.nav.newTransaction}
               actionIcon={Plus}
-              onAction={() => dispatch(openAddTransaction())}
+              onAction={() => addTransaction()}
             />
           ))}
 

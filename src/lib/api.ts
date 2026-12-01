@@ -51,22 +51,16 @@ export async function getSessionUser(request?: Request) {
     if (bearer) {
       try {
         const payload = await verifyAccessToken(bearer);
-        const user = await userFromId(payload.userId);
-        if (user) return user;
+        return await userFromId(payload.userId);
       } catch {
-        // Fall through to cookie session
+        // Invalid/expired bearer — try the cookie session
       }
     }
   }
 
   const session = await auth();
   if (!session?.user?.id) return null;
-  return {
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
-    image: session.user.image,
-  };
+  return userFromId(session.user.id);
 }
 
 export async function requireSessionUser(request?: Request) {

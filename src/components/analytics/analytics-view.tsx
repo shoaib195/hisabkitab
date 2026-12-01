@@ -50,7 +50,7 @@ export function AnalyticsView() {
       to: range === "custom" && customTo ? customTo.toISOString() : undefined,
       bookId: active?.id,
     },
-    { pollingInterval: 30_000, skip: !active }
+    { skip: !active }
   );
 
   const loading = switching || (isFetching && !data);

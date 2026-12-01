@@ -33,7 +33,7 @@ export function Providers({
 }) {
   return (
     <Provider store={store}>
-      <SessionProvider>
+      <SessionProvider refetchInterval={12} refetchOnWindowFocus>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <LanguageProvider initialLang={initialLang}>
             <TooltipProvider delay={200}>

@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenuCard } from "@/components/layout/user-menu";
+import { GuardedNavLink } from "@/components/layout/app-nav-item";
 import { NAV_GROUPS } from "@/components/layout/nav-config";
+import { useAddTransaction } from "@/components/books/use-book-access";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
-import { useAppDispatch } from "@/store/hooks";
-import { openAddTransaction } from "@/store/slices/ui-slice";
 
 /**
  * Desktop navigation rail. Docked to the inline-start edge, so it sits on
@@ -21,8 +21,8 @@ import { openAddTransaction } from "@/store/slices/ui-slice";
  */
 export function Sidebar({ showQuickAdd = true }: { showQuickAdd?: boolean }) {
   const pathname = usePathname();
-  const dispatch = useAppDispatch();
   const { t } = useLanguage();
+  const addTransaction = useAddTransaction();
 
   return (
     <aside
@@ -48,7 +48,7 @@ export function Sidebar({ showQuickAdd = true }: { showQuickAdd?: boolean }) {
             variant="brand"
             size="lg"
             className="w-full justify-center"
-            onClick={() => dispatch(openAddTransaction())}
+            onClick={() => addTransaction()}
           >
             <Plus className="size-5" />
             {t.nav.newTransaction}
@@ -68,12 +68,14 @@ export function Sidebar({ showQuickAdd = true }: { showQuickAdd?: boolean }) {
                 const Icon = item.icon;
                 return (
                   <li key={item.href}>
-                    <Link
+                    <GuardedNavLink
                       href={item.href}
+                      navKey={item.key}
+                      lockClassName="ms-auto text-sidebar-muted"
                       prefetch
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-4 focus-visible:ring-sidebar-ring/30",
+                        "group relative flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-4 focus-visible:ring-sidebar-ring/30",
                         active
                           ? "bg-white/10 text-white"
                           : "text-sidebar-muted hover:bg-sidebar-accent hover:text-white"
@@ -94,8 +96,8 @@ export function Sidebar({ showQuickAdd = true }: { showQuickAdd?: boolean }) {
                         )}
                         aria-hidden
                       />
-                      {t.nav[item.key]}
-                    </Link>
+                      <span className="min-w-0 flex-1 text-start">{t.nav[item.key]}</span>
+                    </GuardedNavLink>
                   </li>
                 );
               })}

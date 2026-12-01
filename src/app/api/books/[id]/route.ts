@@ -7,6 +7,7 @@ import {
   requireSessionUser,
   withOriginGuard,
 } from "@/lib/api";
+import { publishBookChange } from "@/lib/book-sync";
 import { getBookForUser, toPublicBook } from "@/lib/books";
 import { createNotification } from "@/lib/notifications";
 import { bookPatchSchema } from "@/lib/validations/book";
@@ -38,6 +39,7 @@ export async function PATCH(request: Request, { params }: Params) {
       .where(and(eq(books.id, id), eq(books.userId, user.id)))
       .returning();
 
+    publishBookChange(updated.id);
     return jsonOk(toPublicBook(updated));
   } catch (error) {
     if (error instanceof Response) return error;

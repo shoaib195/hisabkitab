@@ -25,6 +25,8 @@ export default function ForgotPasswordPage() {
   const {
     register,
     handleSubmit,
+    setError,
+    setFocus,
     formState: { errors },
   } = useForm<ForgotInput>({ resolver: zodResolver(forgotPasswordSchema), defaultValues: { email: "" } });
 
@@ -39,7 +41,12 @@ export default function ForgotPasswordPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(msg(data?.error));
+        const raw = typeof data?.error === "string" ? data.error : t.auth.noAccount;
+        toast.error(msg(raw, t.auth.noAccount));
+        if (res.status === 404) {
+          setError("email", { type: "server", message: raw });
+          setFocus("email");
+        }
         setSubmitting(false);
         return;
       }

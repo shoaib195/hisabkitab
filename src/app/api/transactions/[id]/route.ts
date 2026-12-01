@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
 import { jsonError, jsonOk, requireSessionUser, withOriginGuard } from "@/lib/api";
-import { getBookAccess, notifyBookOwner } from "@/lib/books";
+import { getBookAccess, notifyBookOwner, requirePermission } from "@/lib/books";
 import { logBookActivity } from "@/lib/invites";
 import { toCalendarUtc } from "@/lib/timezone";
 import { createNotification } from "@/lib/notifications";
@@ -15,6 +15,7 @@ async function requireTxAccess(userId: string, txId: string) {
   if (!tx?.bookId) return null;
   const access = await getBookAccess(userId, tx.bookId);
   if (!access) return null;
+  requirePermission(access, "transactions");
   return { tx, book: access.book };
 }
 

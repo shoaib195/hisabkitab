@@ -18,8 +18,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { cn } from "@/lib/utils";
-import { useAppDispatch } from "@/store/hooks";
-import { openAddTransaction } from "@/store/slices/ui-slice";
+import { useAddTransaction } from "@/components/books/use-book-access";
 import type { DashboardResponse } from "@/types";
 
 const STORAGE_KEY = "hk:dashBanner";
@@ -193,7 +192,7 @@ export function InsightBanner({
   currency: string;
 }) {
   const { t, f, money, category } = useLanguage();
-  const dispatch = useAppDispatch();
+  const addTransaction = useAddTransaction();
   const banner = useMemo(() => pickInsightBanner(data), [data]);
   const [hidden, setHidden] = useState(true);
 
@@ -285,7 +284,7 @@ export function InsightBanner({
             size="sm"
             variant={banner.tone === "navy" ? "brand" : "outline"}
             className="h-10 sm:h-9"
-            onClick={() => dispatch(openAddTransaction(banner.cta === "addIncome" ? "income" : "expense"))}
+            onClick={() => addTransaction(banner.cta === "addIncome" ? "income" : "expense")}
           >
             <Plus />
             {ctaLabel}

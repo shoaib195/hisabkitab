@@ -15,6 +15,19 @@ export const inviteSchema = z.object({
     .regex(/^[0-9+\-\s()]*$/, "Enter a valid phone number")
     .optional()
     .or(z.literal("")),
+  canTransactions: z.boolean().default(true),
+  canIncome: z.boolean().default(true),
+  canExpense: z.boolean().default(true),
+  canAnalytics: z.boolean().default(true),
+  canSettings: z.boolean().default(true),
+});
+
+export const accessFlagsSchema = z.object({
+  canTransactions: z.boolean(),
+  canIncome: z.boolean(),
+  canExpense: z.boolean(),
+  canAnalytics: z.boolean(),
+  canSettings: z.boolean(),
 });
 
 const passwordRules = z
@@ -50,3 +63,4 @@ export const setupInviteSchema = z
 export type InviteInput = z.infer<typeof inviteSchema>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
 export type SetupInviteInput = z.infer<typeof setupInviteSchema>;
+export type AccessFlagsInput = z.infer<typeof accessFlagsSchema>;

@@ -9,6 +9,7 @@ import {
   Text,
 } from "@react-email/components";
 import * as React from "react";
+import { BrandLockup, brand } from "./email-layout";
 
 /**
  * Minimal, transactional OTP email (Vercel-style):
@@ -39,20 +40,8 @@ export function OtpEmail({
       <Preview>{preview}</Preview>
       <Body style={styles.body}>
         <Container style={styles.container}>
-          {/* Logo */}
           <Section style={styles.logoRow}>
-            <table role="presentation" cellPadding={0} cellSpacing={0}>
-              <tbody>
-                <tr>
-                  <td style={styles.logoMark}>
-                    <span style={styles.bar1} />
-                    <span style={styles.bar2} />
-                    <span style={styles.bar3} />
-                  </td>
-                  <td style={styles.logoText}>Hisab Kitab</td>
-                </tr>
-              </tbody>
-            </table>
+            <BrandLockup />
           </Section>
 
           {name ? <Text style={styles.text}>Hi {name},</Text> : null}
@@ -90,17 +79,9 @@ export function OtpEmail({
 const font =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif';
 
-const bar = {
-  display: "inline-block",
-  width: "5px",
-  borderRadius: "2px",
-  marginRight: "2px",
-  verticalAlign: "bottom",
-};
-
 const styles = {
   body: {
-    backgroundColor: "#ffffff",
+    backgroundColor: brand.bg,
     fontFamily: font,
     margin: 0,
     padding: "40px 16px",
@@ -112,26 +93,6 @@ const styles = {
   logoRow: {
     marginBottom: "32px",
   },
-  logoMark: {
-    width: "32px",
-    height: "32px",
-    backgroundColor: "#0b1b33",
-    borderRadius: "8px",
-    textAlign: "center" as const,
-    verticalAlign: "middle",
-    lineHeight: "0",
-    padding: "7px 0 0",
-  },
-  bar1: { ...bar, height: "8px", backgroundColor: "#34d399", opacity: 0.6 },
-  bar2: { ...bar, height: "12px", backgroundColor: "#34d399" },
-  bar3: { ...bar, height: "17px", backgroundColor: "#f5b83d", marginRight: 0 },
-  logoText: {
-    paddingLeft: "10px",
-    fontSize: "18px",
-    fontWeight: 700,
-    color: "#0b1628",
-    verticalAlign: "middle",
-  },
   text: {
     color: "#1f2937",
     fontSize: "14px",
@@ -139,7 +100,7 @@ const styles = {
     margin: "0 0 16px",
   },
   strong: {
-    color: "#0b1628",
+    color: brand.text,
     fontWeight: 700,
   },
   code: {
