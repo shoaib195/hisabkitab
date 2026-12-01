@@ -18,10 +18,7 @@ export async function GET(request: Request) {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
 
-    const conditions = [
-      eq(transactions.userId, user.id),
-      eq(transactions.bookId, book.id),
-    ];
+    const conditions = [eq(transactions.bookId, book.id)];
 
     if (type !== "all") {
       conditions.push(eq(transactions.type, type as "income" | "expense"));

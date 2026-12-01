@@ -5,6 +5,7 @@ export interface BookRecord {
   currency: string;
   color: string;
   createdAt: string;
+  role?: "owner" | "collaborator";
 }
 
 export interface SummaryCardData {

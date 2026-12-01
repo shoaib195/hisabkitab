@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useTheme } from "next-themes";
@@ -9,7 +9,9 @@ import {
   BadgeCheck,
   Bell,
   Camera,
+  ChevronDown,
   CircleAlert,
+  History,
   Loader2,
   LogOut,
   Mail,
@@ -22,10 +24,12 @@ import {
   Trash2,
   User,
   UserCog,
+  UserPlus,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/client-api";
-import { hisabApi } from "@/store/api/hisab-api";
+import { hisabApi, useGetProfileQuery } from "@/store/api/hisab-api";
 import { useAppDispatch } from "@/store/hooks";
 import { PasswordInput, PasswordRequirements } from "@/components/auth/password-input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -42,9 +46,18 @@ import { changePasswordSchema } from "@/lib/validations/auth";
 import { preferencesSchema, profileSchema, type PreferencesInput } from "@/lib/validations/profile";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { initialsOf } from "@/components/layout/nav-config";
+import { useBooks } from "@/components/books/use-books";
+import { SettingsInvite, type InviteSection } from "@/components/settings/settings-invite";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type ThemeValue = PreferencesInput["theme"];
-type TabKey = "profile" | "preferences" | "security" | "account";
+type TabKey = "profile" | "preferences" | "security" | "invite" | "people" | "history" | "account";
+type InviteTab = InviteSection;
 
 interface ProfileUser {
   id: string;
@@ -127,9 +140,19 @@ export function SettingsView() {
   const { t, f, msg, lang, setLang, date } = useLanguage();
 
   const [tab, setTab] = useState<TabKey>("profile");
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const { books } = useBooks();
+  const canInvite = books.some((b) => b.role !== "collaborator") || books.length === 0;
+  const inviteActive = tab === "invite" || tab === "people" || tab === "history";
+  const { data: profileData, isError: profileError, refetch: refetchProfile } = useGetProfileQuery();
+
+  useEffect(() => {
+    if (!canInvite && inviteActive) setTab("profile");
+  }, [canInvite, inviteActive]);
+
+  useEffect(() => {
+    if (inviteActive) setInviteOpen(true);
+  }, [inviteActive]);
   const [user, setUser] = useState<ProfileUser | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -159,40 +182,26 @@ export function SettingsView() {
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const signal = controller.signal;
-    async function load() {
-      try {
-        const res = await apiFetch("/api/profile", { signal });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json.error || "Failed to load profile");
-        const loaded: PreferencesInput = {
-          currency: json.preferences.currency,
-          dateFormat: json.preferences.dateFormat,
-          theme: (["light", "dark", "system"] as const).includes(json.preferences.theme) ? json.preferences.theme : "system",
-          emailNotifications: json.preferences.emailNotifications,
-          pushNotifications: json.preferences.pushNotifications,
-        };
-        setUser(json.user);
-        setName(json.user.name);
-        setEmail(json.user.email);
-        setImage(json.user.image);
-        setImageChanged(false);
-        setPrefs(loaded);
-        setSavedPrefs(loaded);
-        setTheme(loaded.theme);
-      } catch (e) {
-        if (signal.aborted) return;
-        setLoadError(e instanceof Error ? e.message : "Failed to load profile");
-      } finally {
-        if (!signal.aborted) setLoading(false);
-      }
-    }
-    load();
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
+  useLayoutEffect(() => {
+    if (!profileData || user) return;
+    const loaded: PreferencesInput = {
+      currency: profileData.preferences.currency,
+      dateFormat: profileData.preferences.dateFormat,
+      theme: (["light", "dark", "system"] as const).includes(profileData.preferences.theme as ThemeValue)
+        ? (profileData.preferences.theme as ThemeValue)
+        : "system",
+      emailNotifications: profileData.preferences.emailNotifications,
+      pushNotifications: profileData.preferences.pushNotifications,
+    };
+    setUser(profileData.user);
+    setName(profileData.user.name);
+    setEmail(profileData.user.email);
+    setImage(profileData.user.image);
+    setImageChanged(false);
+    setPrefs(loaded);
+    setSavedPrefs(loaded);
+    setTheme(loaded.theme);
+  }, [profileData, user, setTheme]);
 
   const emailChanged = !!user && email.trim().toLowerCase() !== user.email.toLowerCase();
   const profileDirty = !!user && (name.trim() !== user.name || emailChanged || imageChanged);
@@ -363,36 +372,44 @@ export function SettingsView() {
     { key: "profile", label: t.settings.tabs.profile, icon: User },
     { key: "preferences", label: t.settings.tabs.preferences, icon: Settings2 },
     { key: "security", label: t.settings.tabs.security, icon: ShieldCheck },
+    ...(canInvite
+      ? [{ key: "invite" as const, label: t.settings.tabs.invite, icon: UserPlus }]
+      : []),
     { key: "account", label: t.settings.tabs.account, icon: UserCog },
   ];
 
-  if (loading) {
-    return (
-      <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[220px_1fr]">
-        <Skeleton className="h-12 rounded-xl lg:h-48" />
-        <div className="space-y-4">
-          <Skeleton className="h-48 rounded-2xl" />
-          <Skeleton className="h-64 rounded-2xl" />
-        </div>
-      </div>
-    );
-  }
+  const inviteItems: { key: InviteTab; label: string; icon: typeof User }[] = [
+    { key: "invite", label: t.settings.invite.menuInvite, icon: UserPlus },
+    { key: "people", label: t.settings.invite.menuPeople, icon: Users },
+    { key: "history", label: t.settings.invite.menuHistory, icon: History },
+  ];
 
-  if (loadError || !user) {
+  const tabBtn = (active: boolean) =>
+    cn(
+      "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-semibold transition-colors duration-200 sm:text-xs lg:min-h-11 lg:flex-row lg:justify-start lg:gap-2.5 lg:px-3 lg:text-sm",
+      active
+        ? "bg-navy text-navy-foreground shadow-sm dark:bg-white/10"
+        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+    );
+
+  if (!user) {
+    if (profileError && !profileData) {
+      return (
+        <div role="alert" className="flex w-full items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
+          <p className="text-sm font-medium text-destructive">{t.settings.loadFailed}</p>
+          <Button size="sm" variant="outline" onClick={() => void refetchProfile()}>
+            {t.common.retry}
+          </Button>
+        </div>
+      );
+    }
     return (
-      <div role="alert" className="mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
-        <p className="text-sm font-medium text-destructive">{msg(loadError, t.settings.loadFailed)}</p>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setLoading(true);
-            setLoadError(null);
-            setAttempt((n) => n + 1);
-          }}
-        >
-          {t.common.retry}
-        </Button>
+      <div className="flex w-full min-w-0 flex-1 flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+        <Skeleton className="h-14 w-full rounded-2xl lg:h-64 lg:w-60 lg:shrink-0" />
+        <div className="min-w-0 w-full flex-1 space-y-4">
+          <Skeleton className="h-48 w-full rounded-2xl" />
+          <Skeleton className="h-64 w-full rounded-2xl" />
+        </div>
       </div>
     );
   }
@@ -402,15 +419,94 @@ export function SettingsView() {
     lang === "ur" ? (t.currencies[code] ?? code) : `${t.currencies[code] ?? code} (${code})`;
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-3 sm:gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <>
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
       {/* Section navigation */}
-      <nav aria-label={t.nav.settings} className="lg:sticky lg:top-24 lg:self-start">
+      <nav aria-label={t.nav.settings} className="w-full shrink-0 lg:sticky lg:top-24 lg:w-60">
         <div
           role="tablist"
           aria-orientation="horizontal"
-          className="grid grid-cols-4 gap-1 rounded-2xl border border-border/70 bg-card p-1 lg:grid-cols-1 lg:gap-1.5 lg:border-0 lg:bg-transparent lg:p-0"
+          className={cn(
+            "grid gap-1 rounded-2xl border border-border/70 bg-card p-1 shadow-card lg:grid-cols-1 lg:gap-1 lg:p-1.5",
+            canInvite ? "grid-cols-5" : "grid-cols-4"
+          )}
         >
           {tabs.map((item) => {
+            if (item.key === "invite") {
+              return (
+                <div key="invite" className="min-w-0">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      id="tab-invite"
+                      aria-selected={inviteActive}
+                      className={cn(tabBtn(inviteActive), "w-full lg:hidden")}
+                    >
+                      <item.icon className={cn("size-4", inviteActive && "text-emerald-300 dark:text-primary")} aria-hidden />
+                      <span className="flex max-w-full items-center gap-0.5 truncate">
+                        {item.label}
+                        <ChevronDown className="size-3 opacity-80" />
+                      </span>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="min-w-48 lg:hidden">
+                      {inviteItems.map((sub) => (
+                        <DropdownMenuItem key={sub.key} onClick={() => setTab(sub.key)}>
+                          <sub.icon />
+                          {sub.label}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  <div className="hidden lg:block">
+                    <button
+                      type="button"
+                      id="tab-invite-lg"
+                      aria-expanded={inviteOpen}
+                      aria-controls="invite-submenu"
+                      onClick={() => {
+                        const next = !inviteOpen;
+                        setInviteOpen(next);
+                        if (next && !inviteActive) setTab("invite");
+                      }}
+                      className={cn(tabBtn(inviteActive), "w-full")}
+                    >
+                      <item.icon className={cn("size-[18px]", inviteActive && "text-emerald-300 dark:text-primary")} aria-hidden />
+                      <span className="min-w-0 flex-1 truncate text-start">{item.label}</span>
+                      <ChevronDown
+                        className={cn("size-4 shrink-0 transition-transform duration-200", inviteOpen && "rotate-180")}
+                        aria-hidden
+                      />
+                    </button>
+                    {inviteOpen && (
+                      <div id="invite-submenu" role="group" className="mt-1 space-y-0.5 border-s border-border/60 ms-4 ps-2">
+                        {inviteItems.map((sub) => {
+                          const active = tab === sub.key;
+                          return (
+                            <button
+                              key={sub.key}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setTab(sub.key)}
+                              className={cn(
+                                "flex w-full min-h-10 items-center gap-2 rounded-lg px-2.5 text-start text-[13px] font-semibold transition-colors",
+                                active
+                                  ? "bg-navy text-navy-foreground dark:bg-white/10"
+                                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                              )}
+                            >
+                              <sub.icon className={cn("size-4", active && "text-emerald-300 dark:text-primary")} />
+                              {sub.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
             const active = tab === item.key;
             return (
               <button
@@ -421,12 +517,7 @@ export function SettingsView() {
                 aria-selected={active}
                 aria-controls={`panel-${item.key}`}
                 onClick={() => setTab(item.key)}
-                className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-semibold transition-colors duration-200 sm:text-xs lg:min-h-11 lg:flex-row lg:justify-start lg:gap-2.5 lg:px-4 lg:text-sm",
-                  active
-                    ? "bg-navy text-navy-foreground shadow-sm dark:bg-white/10"
-                    : "text-muted-foreground hover:text-foreground lg:hover:bg-muted"
-                )}
+                className={tabBtn(active)}
               >
                 <item.icon className={cn("size-4 lg:size-[18px]", active && "text-emerald-300 dark:text-primary")} aria-hidden />
                 <span className="max-w-full truncate">{item.label}</span>
@@ -436,7 +527,7 @@ export function SettingsView() {
         </div>
       </nav>
 
-      <div className="min-w-0">
+      <div className="min-w-0 w-full flex-1">
         {/* PROFILE */}
         {tab === "profile" && (
           <div id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" className="page-enter space-y-5">
@@ -677,6 +768,30 @@ export function SettingsView() {
           </div>
         )}
 
+        {inviteActive && (
+          <div id="panel-invite" role="tabpanel" aria-labelledby="tab-invite" className="page-enter space-y-5">
+            <Section
+              title={
+                tab === "people"
+                  ? t.settings.invite.menuPeople
+                  : tab === "history"
+                    ? t.settings.invite.menuHistory
+                    : t.settings.invite.title
+              }
+              description={
+                tab === "people"
+                  ? t.settings.invite.peopleDescription
+                  : tab === "history"
+                    ? t.settings.invite.activityHint
+                    : t.settings.invite.description
+              }
+              icon={tab === "people" ? Users : tab === "history" ? History : UserPlus}
+            >
+              <SettingsInvite section={tab === "people" ? "people" : tab === "history" ? "history" : "invite"} />
+            </Section>
+          </div>
+        )}
+
         {/* ACCOUNT */}
         {tab === "account" && (
           <div id="panel-account" role="tabpanel" aria-labelledby="tab-account" className="page-enter space-y-5">
@@ -719,6 +834,7 @@ export function SettingsView() {
           </div>
         )}
       </div>
+    </div>
 
       <SidePanel
         open={deleteOpen}
@@ -756,6 +872,6 @@ export function SettingsView() {
           />
         </Field>
       </SidePanel>
-    </div>
+    </>
   );
 }

@@ -19,8 +19,8 @@ function toNumber(value: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function scoped(userId: string, bookId: string) {
-  return and(eq(transactions.userId, userId), eq(transactions.bookId, bookId));
+function scoped(_userId: string, bookId: string) {
+  return eq(transactions.bookId, bookId);
 }
 
 async function sumByType(

@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   try {
     const user = await requireSessionUser(request);
     const rows = await listBooks(user.id);
-    return jsonOk({ data: rows.map(toPublicBook) });
+    return jsonOk({ data: rows.map((row) => toPublicBook(row, row.role)) });
   } catch (error) {
     if (error instanceof Response) return error;
     console.error("[books:GET]", error);
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       type: "success",
     });
 
-    return jsonCreated(toPublicBook(row));
+    return jsonCreated(toPublicBook(row, "owner"));
   } catch (error) {
     if (error instanceof Response) return error;
     console.error("[books:POST]", error);

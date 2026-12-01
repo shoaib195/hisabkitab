@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { AppHeader } from "@/components/layout/app-header";
@@ -15,13 +16,15 @@ import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
   const openAdd = useAppSelector((s) => s.ui.addTransactionOpen);
   const presetType = useAppSelector((s) => s.ui.addTransactionType);
   const { books, active, isLoading, switching } = useBooks();
   const hasBook = books.length > 0;
+  const bookScoped = !pathname.startsWith("/settings");
   useBookSwitchGate();
 
-  const showPaneSkeleton = isLoading || (hasBook && switching);
+  const showPaneSkeleton = isLoading || (bookScoped && hasBook && switching);
 
   return (
     <div className="relative min-h-dvh overflow-x-clip bg-background">
@@ -36,9 +39,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="relative flex min-h-0 flex-1 flex-col">
               {hasBook && (
                 <div
-                  key={active?.id ?? "book"}
+                  key={bookScoped ? (active?.id ?? "book") : "app-page"}
                   className={cn(
-                    "flex min-h-0 flex-1 flex-col transition-opacity duration-300 ease-out",
+                    "flex min-h-0 w-full flex-1 flex-col transition-opacity duration-300 ease-out",
                     showPaneSkeleton ? "pointer-events-none invisible absolute inset-0" : "page-enter"
                   )}
                   aria-hidden={showPaneSkeleton}

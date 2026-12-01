@@ -37,6 +37,16 @@ export const bookTypeEnum = pgEnum("book_type", [
   "other",
 ]);
 
+export const inviteStatusEnum = pgEnum("invite_status", [
+  "pending",
+  "accepted",
+  "revoked",
+]);
+
+export const bookMemberRoleEnum = pgEnum("book_member_role", [
+  "collaborator",
+]);
+
 export const users = pgTable(
   "users",
   {
@@ -256,6 +266,82 @@ export const notifications = pgTable(
   ]
 );
 
+export const bookMembers = pgTable(
+  "book_members",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: bookMemberRoleEnum("role").default("collaborator").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("book_members_book_user_idx").on(table.bookId, table.userId),
+    index("book_members_user_id_idx").on(table.userId),
+    index("book_members_book_id_idx").on(table.bookId),
+  ]
+);
+
+export const bookInvites = pgTable(
+  "book_invites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    inviterId: uuid("inviter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    tokenHash: text("token_hash").notNull(),
+    status: inviteStatusEnum("status").default("pending").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedUserId: uuid("accepted_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("book_invites_token_hash_idx").on(table.tokenHash),
+    index("book_invites_book_id_idx").on(table.bookId),
+    index("book_invites_email_idx").on(table.email),
+  ]
+);
+
+export const bookActivity = pgTable(
+  "book_activity",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    bookId: uuid("book_id")
+      .notNull()
+      .references(() => books.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    actorName: text("actor_name").notNull(),
+    action: text("action").notNull(),
+    summary: text("summary").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("book_activity_book_id_idx").on(table.bookId),
+    index("book_activity_book_created_idx").on(table.bookId, table.createdAt),
+  ]
+);
+
 export const rateLimits = pgTable(
   "rate_limits",
   {
@@ -277,11 +363,31 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   categories: many(categories),
   preferences: one(userPreferences),
   notifications: many(notifications),
+  memberships: many(bookMembers),
+  sentInvites: many(bookInvites),
 }));
 
 export const booksRelations = relations(books, ({ one, many }) => ({
   user: one(users, { fields: [books.userId], references: [users.id] }),
   transactions: many(transactions),
+  members: many(bookMembers),
+  invites: many(bookInvites),
+  activity: many(bookActivity),
+}));
+
+export const bookMembersRelations = relations(bookMembers, ({ one }) => ({
+  book: one(books, { fields: [bookMembers.bookId], references: [books.id] }),
+  user: one(users, { fields: [bookMembers.userId], references: [users.id] }),
+}));
+
+export const bookInvitesRelations = relations(bookInvites, ({ one }) => ({
+  book: one(books, { fields: [bookInvites.bookId], references: [books.id] }),
+  inviter: one(users, { fields: [bookInvites.inviterId], references: [users.id] }),
+}));
+
+export const bookActivityRelations = relations(bookActivity, ({ one }) => ({
+  book: one(books, { fields: [bookActivity.bookId], references: [books.id] }),
+  actor: one(users, { fields: [bookActivity.actorId], references: [users.id] }),
 }));
 
 export const accountsRelations = relations(accounts, ({ one }) => ({
@@ -331,3 +437,6 @@ export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
 export type Category = typeof categories.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
+export type BookMember = typeof bookMembers.$inferSelect;
+export type BookInvite = typeof bookInvites.$inferSelect;
+export type BookActivity = typeof bookActivity.$inferSelect;

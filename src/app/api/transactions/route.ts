@@ -19,7 +19,8 @@ import {
   requireSessionUser,
   withOriginGuard,
 } from "@/lib/api";
-import { requireActiveBook } from "@/lib/books";
+import { notifyBookOwner, requireActiveBook } from "@/lib/books";
+import { logBookActivity } from "@/lib/invites";
 import { toCalendarUtc } from "@/lib/timezone";
 import { createNotification } from "@/lib/notifications";
 import {
@@ -52,10 +53,7 @@ export async function GET(request: Request) {
       to,
     } = parsed.data;
 
-    const conditions = [
-      eq(transactions.userId, user.id),
-      eq(transactions.bookId, book.id),
-    ];
+    const conditions = [eq(transactions.bookId, book.id)];
 
     if (type && type !== "all") {
       conditions.push(eq(transactions.type, type));
@@ -170,11 +168,25 @@ export async function POST(request: Request) {
       })
       .returning();
 
+    const kind = parsed.data.type === "income" ? "Income" : "Expense";
     await createNotification({
       userId: user.id,
-      title: `${parsed.data.type === "income" ? "Income" : "Expense"} added`,
+      title: `${kind} added`,
       message: `${parsed.data.title} · ${parsed.data.amount.toFixed(2)}`,
       type: "success",
+    });
+    await notifyBookOwner(
+      book,
+      user.id,
+      `${kind} added`,
+      `${user.name} added ${parsed.data.title} · ${parsed.data.amount.toFixed(2)}`
+    );
+    await logBookActivity({
+      bookId: book.id,
+      actorId: user.id,
+      actorName: user.name,
+      action: "transaction.created",
+      summary: `${user.name} added ${kind.toLowerCase()} · ${parsed.data.title}`,
     });
 
     return jsonCreated(row);
