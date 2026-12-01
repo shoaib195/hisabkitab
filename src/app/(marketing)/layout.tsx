@@ -2,17 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Menu } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
+import { ArrowRight, LayoutDashboard, LogOut, Menu } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { UserMenuAvatar } from "@/components/layout/user-menu";
 import { buttonVariants } from "@/components/ui/button";
 import { SidePanel } from "@/components/ui/side-panel";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { useAppDispatch } from "@/store/hooks";
+import { clearCredentials } from "@/store/slices/auth-slice";
 import { cn } from "@/lib/utils";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
+  const { status } = useSession();
+  const dispatch = useAppDispatch();
+  const signedIn = status === "authenticated";
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -76,20 +83,35 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <LanguageSwitcher size="sm" tone={scrolled ? "light" : "dark"} className="hidden sm:inline-grid" />
             <ThemeToggle tone={scrolled ? "light" : "dark"} className="hidden size-9 sm:flex" />
-            <Link
-              href="/login"
-              className={cn(
-                buttonVariants({ variant: scrolled ? "ghost" : "on-dark", size: "sm" }),
-                "hidden h-10 md:inline-flex",
-                !scrolled && "border-transparent bg-transparent"
-              )}
-            >
-              {t.landing.nav.signIn}
-            </Link>
-            <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "sm" }), "hidden h-10 px-4 sm:inline-flex")}>
-              {t.landing.nav.getStarted}
-              <ArrowRight className="hidden flip-rtl sm:block" />
-            </Link>
+            {signedIn ? (
+              <>
+                <Link
+                  href="/dashboard"
+                  className={cn(buttonVariants({ variant: "brand", size: "sm" }), "hidden h-10 px-4 sm:inline-flex")}
+                >
+                  {t.nav.dashboard}
+                  <LayoutDashboard className="size-4" />
+                </Link>
+                <UserMenuAvatar className={!scrolled ? "ring-white/45" : undefined} />
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className={cn(
+                    buttonVariants({ variant: scrolled ? "ghost" : "on-dark", size: "sm" }),
+                    "hidden h-10 md:inline-flex",
+                    !scrolled && "border-transparent bg-transparent"
+                  )}
+                >
+                  {t.landing.nav.signIn}
+                </Link>
+                <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "sm" }), "hidden h-10 px-4 sm:inline-flex")}>
+                  {t.landing.nav.getStarted}
+                  <ArrowRight className="hidden flip-rtl sm:block" />
+                </Link>
+              </>
+            )}
             <button
               type="button"
               aria-label={t.common.openMenu}
@@ -130,12 +152,39 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             <ThemeToggle className="size-9" />
           </div>
           <div className="grid gap-2 pt-2">
-            <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
-              {t.landing.nav.signIn}
-            </Link>
-            <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "lg" }))}>
-              {t.landing.nav.getStarted}
-            </Link>
+            {signedIn ? (
+              <>
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className={cn(buttonVariants({ variant: "brand", size: "lg" }))}
+                >
+                  {t.nav.dashboard}
+                  <LayoutDashboard className="size-4" />
+                </Link>
+                <button
+                  type="button"
+                  className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    dispatch(clearCredentials());
+                    void signOut({ callbackUrl: "/" });
+                  }}
+                >
+                  <LogOut className="size-4 flip-rtl" />
+                  {t.common.signOut}
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "lg" }))}>
+                  {t.landing.nav.signIn}
+                </Link>
+                <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "lg" }))}>
+                  {t.landing.nav.getStarted}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </SidePanel>
@@ -166,15 +215,28 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
           <div>
             <p className="text-sm font-bold">{t.landing.footer.account}</p>
             <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
-              <li>
-                <Link href="/login" className="transition-colors hover:text-foreground">{t.auth.signIn}</Link>
-              </li>
-              <li>
-                <Link href="/register" className="transition-colors hover:text-foreground">{t.auth.create}</Link>
-              </li>
-              <li>
-                <Link href="/forgot-password" className="transition-colors hover:text-foreground">{t.auth.forgot}</Link>
-              </li>
+              {signedIn ? (
+                <>
+                  <li>
+                    <Link href="/dashboard" className="transition-colors hover:text-foreground">{t.nav.dashboard}</Link>
+                  </li>
+                  <li>
+                    <Link href="/settings" className="transition-colors hover:text-foreground">{t.nav.settings}</Link>
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    <Link href="/login" className="transition-colors hover:text-foreground">{t.auth.signIn}</Link>
+                  </li>
+                  <li>
+                    <Link href="/register" className="transition-colors hover:text-foreground">{t.auth.create}</Link>
+                  </li>
+                  <li>
+                    <Link href="/forgot-password" className="transition-colors hover:text-foreground">{t.auth.forgot}</Link>
+                  </li>
+                </>
+              )}
             </ul>
           </div>
         </div>

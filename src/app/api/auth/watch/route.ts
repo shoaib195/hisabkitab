@@ -1,4 +1,4 @@
-import { jsonError, jsonOk, requireSessionUser } from "@/lib/api";
+import { jsonError, jsonOk, getSessionUser, requireSessionUser } from "@/lib/api";
 import { userAccountExists } from "@/lib/account";
 import { waitForUserRevoked } from "@/lib/auth-events";
 
@@ -14,8 +14,12 @@ export async function GET(request: Request) {
       await waitForUserRevoked(user.id, 4_000);
     }
 
-    if (!(await userAccountExists(user.id))) {
-      return jsonError("Unauthorized", 401, { code: "ACCOUNT_DELETED" });
+    const still = await getSessionUser(request);
+    if (!still) {
+      const exists = await userAccountExists(user.id);
+      return jsonError("Unauthorized", 401, {
+        code: exists ? "SESSION_REPLACED" : "ACCOUNT_DELETED",
+      });
     }
 
     return jsonOk(

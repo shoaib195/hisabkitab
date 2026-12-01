@@ -504,6 +504,7 @@ export const en = {
     creating: "Creating account…",
     welcomeToast: "Welcome back",
     accountRemoved: "This account has been permanently deleted.",
+    sessionReplaced: "This account signed in on another browser, so you were signed out.",
     wrongCreds: "Incorrect email or password.",
     verifyFirst: "Please verify your email to continue.",
     verifiedToast: "Email verified. Sign in to continue.",

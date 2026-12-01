@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { userAccountExists } from "@/lib/user-exists";
+import { getAuthUser, isSessionMatch } from "@/lib/user-exists";
 
 const publicPaths = [
   "/",
@@ -81,6 +81,7 @@ export async function middleware(request: NextRequest) {
   });
   let isAuthenticated = Boolean(token);
   let staleSession = false;
+  let sessionReplaced = false;
 
   const finish = (response: NextResponse) => {
     if (staleSession) expireAuthCookies(request, response);
@@ -104,9 +105,14 @@ export async function middleware(request: NextRequest) {
   const userId = token ? String(token.id ?? token.sub ?? "") : "";
   if (isAuthenticated && userId) {
     try {
-      if (!(await userAccountExists(userId))) {
+      const live = await getAuthUser(userId);
+      if (!live) {
         isAuthenticated = false;
         staleSession = true;
+      } else if (!isSessionMatch(token.sid, live.sessionId)) {
+        isAuthenticated = false;
+        staleSession = true;
+        sessionReplaced = true;
       }
     } catch {
       // If the lookup blips, keep the cookie — APIs still re-check the user row.
@@ -124,7 +130,8 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("callbackUrl", pathname);
-    if (staleSession) url.searchParams.set("removed", "1");
+    if (sessionReplaced) url.searchParams.set("session", "1");
+    else if (staleSession) url.searchParams.set("removed", "1");
     return finish(NextResponse.redirect(url));
   }
 

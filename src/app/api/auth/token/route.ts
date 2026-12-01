@@ -8,6 +8,7 @@ export async function GET(request: Request) {
       userId: user.id,
       email: user.email,
       name: user.name,
+      sessionId: user.sessionId,
     });
 
     return jsonOk({

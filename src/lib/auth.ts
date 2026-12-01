@@ -7,7 +7,8 @@ import { users } from "@/db/schema";
 import { loginSchema } from "@/lib/validations/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { DUMMY_HASH } from "@/lib/security";
-import { userAccountExists } from "@/lib/user-exists";
+import { getAuthUser, isSessionMatch } from "@/lib/user-exists";
+import { rotateUserSession } from "@/lib/user-session";
 
 class EmailNotVerifiedError extends CredentialsSignin {
   code = "EMAIL_NOT_VERIFIED";
@@ -22,6 +23,7 @@ declare module "next-auth" {
       image?: string | null;
       emailVerified?: Date | null;
     };
+    sessionId?: string;
   }
 
   interface User {
@@ -107,11 +109,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.emailVerified = user.emailVerified;
+        token.sid = await rotateUserSession(user.id);
       }
 
       const userId = (token.id ?? token.sub) as string | undefined;
       if (!userId) return null;
-      if (!(await userAccountExists(userId))) return null;
+
+      const live = await getAuthUser(userId);
+      if (!live) return null;
+      if (!isSessionMatch(token.sid, live.sessionId)) return null;
 
       if (trigger === "update" && session) {
         if (session.name) token.name = session.name;
@@ -131,6 +137,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!token?.id) {
         return { ...session, user: { ...session.user, id: "", email: "", name: "" } };
       }
+      session.sessionId = String(token.sid ?? "");
       if (session.user && token.id) {
         session.user.id = token.id as string;
         session.user.emailVerified = (token.emailVerified as Date | null) ?? null;

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { verifyAccessToken } from "@/lib/access-token";
 import { auth } from "@/lib/auth";
+import { isSessionMatch } from "@/lib/user-exists";
 import { assertSameOrigin } from "@/lib/security";
 
 export function jsonOk<T>(data: T, init?: ResponseInit) {
@@ -27,21 +28,25 @@ export type SessionUser = {
   name: string;
   email: string;
   image?: string | null;
+  sessionId: string;
 };
 
-async function userFromId(id: string): Promise<SessionUser | null> {
+async function userFromId(id: string, sessionId?: string): Promise<SessionUser | null> {
   const [user] = await db
     .select({
       id: users.id,
       name: users.name,
       email: users.email,
       image: users.image,
+      sessionId: users.sessionId,
     })
     .from(users)
     .where(eq(users.id, id))
     .limit(1);
 
-  return user ?? null;
+  if (!user) return null;
+  if (sessionId && !isSessionMatch(sessionId, user.sessionId)) return null;
+  return user;
 }
 
 export async function getSessionUser(request?: Request) {
@@ -51,7 +56,9 @@ export async function getSessionUser(request?: Request) {
     if (bearer) {
       try {
         const payload = await verifyAccessToken(bearer);
-        return await userFromId(payload.userId);
+        const user = await userFromId(payload.userId, payload.sessionId);
+        if (user) return user;
+        return null;
       } catch {
         // Invalid/expired bearer — try the cookie session
       }
@@ -60,7 +67,7 @@ export async function getSessionUser(request?: Request) {
 
   const session = await auth();
   if (!session?.user?.id) return null;
-  return userFromId(session.user.id);
+  return userFromId(session.user.id, session.sessionId);
 }
 
 export async function requireSessionUser(request?: Request) {

@@ -56,6 +56,7 @@ export const users = pgTable(
     emailVerified: timestamp("email_verified", { withTimezone: true }),
     passwordHash: text("password_hash").notNull(),
     image: text("image"),
+    sessionId: uuid("session_id").defaultRandom().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

@@ -99,7 +99,7 @@ function MenuBody() {
 }
 
 /** Compact avatar trigger — used in the mobile header. */
-export function UserMenuAvatar() {
+export function UserMenuAvatar({ className }: { className?: string } = {}) {
   const { t } = useLanguage();
   const { image, initials } = useCurrentUser();
   return (
@@ -108,7 +108,7 @@ export function UserMenuAvatar() {
         aria-label={t.nav.profileMenu}
         className="flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-primary/25"
       >
-        <Avatar className="size-9 ring-2 ring-border">
+        <Avatar className={cn("size-9 ring-2 ring-border", className)}>
           <AvatarImage src={image || undefined} alt="" />
           <AvatarFallback className="bg-navy-gradient text-xs font-bold text-white">{initials}</AvatarFallback>
         </Avatar>

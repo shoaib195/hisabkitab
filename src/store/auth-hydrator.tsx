@@ -8,11 +8,12 @@ import { clearCredentials, setCredentials } from "@/store/slices/auth-slice";
 
 let loggingOut = false;
 
-function kickToLogin() {
+function kickToLogin(reason: "removed" | "session" = "session") {
   if (loggingOut || typeof window === "undefined") return;
   if (isPublicAuthPath(window.location.pathname)) return;
   loggingOut = true;
-  void signOut({ callbackUrl: "/login?removed=1" }).finally(() => {
+  const query = reason === "removed" ? "removed=1" : "session=1";
+  void signOut({ callbackUrl: `/login?${query}` }).finally(() => {
     loggingOut = false;
   });
 }
@@ -100,7 +101,8 @@ export function AuthHydrator() {
           });
           if (controller.signal.aborted) return;
           if (res.status === 401) {
-            kickToLogin();
+            const json = (await res.json().catch(() => ({}))) as { code?: string };
+            kickToLogin(json.code === "ACCOUNT_DELETED" ? "removed" : "session");
             return;
           }
         } catch (error) {
