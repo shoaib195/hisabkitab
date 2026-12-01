@@ -155,7 +155,7 @@ function VerifyEmailForm() {
       >
         {needsEmailInput && (
           <Field label={t.auth.email} htmlFor="email">
-            <div className="relative">
+            <div className="relative" dir="ltr">
               <Mail className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-[18px] text-muted-foreground" aria-hidden />
               <Input
                 id="email"
@@ -166,7 +166,7 @@ function VerifyEmailForm() {
                 placeholder={t.auth.emailPlaceholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value.trim().toLowerCase())}
-                className="ps-11 rtl:text-right"
+                className="ps-11"
                 disabled={verifying}
               />
             </div>

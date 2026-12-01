@@ -46,7 +46,7 @@ export function AuthCard({
 export function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="mt-2 text-[0.8125rem] font-medium text-destructive">
+    <p id={id} role="alert" className="mt-2 text-start text-[0.8125rem] leading-snug font-medium text-destructive">
       {message}
     </p>
   );

@@ -41,10 +41,10 @@ export function Field({
         <p
           id={errorId}
           role="alert"
-          className="flex items-start gap-1.5 text-[0.8125rem] font-medium text-destructive animate-in fade-in-0 slide-in-from-top-1"
+          className="flex items-start gap-1.5 text-start text-[0.8125rem] leading-snug font-medium text-destructive animate-in fade-in-0 slide-in-from-top-1"
         >
           <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          {error}
+          <span className="min-w-0 flex-1">{error}</span>
         </p>
       ) : hint ? (
         <p className="text-[0.8125rem] text-muted-foreground">{hint}</p>

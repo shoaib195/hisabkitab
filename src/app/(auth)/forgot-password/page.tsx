@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
         <Field label={t.auth.email} htmlFor="email" error={errors.email?.message ? msg(errors.email.message, errors.email.message) : undefined} errorId="email-error">
-          <div className="relative">
+          <div className="relative" dir="ltr">
             <Mail className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-[18px] text-muted-foreground" aria-hidden />
             <Input
               id="email"
@@ -76,7 +76,7 @@ export default function ForgotPasswordPage() {
               placeholder={t.auth.emailPlaceholder}
               aria-invalid={!!errors.email}
               aria-describedby={errors.email ? "email-error" : undefined}
-              className="ps-11 rtl:text-right"
+              className="ps-11"
               disabled={submitting}
               autoFocus
               {...register("email")}
