@@ -6,6 +6,7 @@ import { PasswordResetOtpEmail } from "@/emails/password-reset-otp";
 import { OTP_EXPIRY_MINUTES } from "@/lib/otp";
 import { PasswordChangedEmail } from "@/emails/password-changed";
 import { SecurityAlertEmail } from "@/emails/security-alert";
+import { BookInviteEmail } from "@/emails/book-invite";
 
 function getResend() {
   const apiKey = process.env.RESEND_API_KEY;
@@ -15,11 +16,32 @@ function getResend() {
   return new Resend(apiKey);
 }
 
+export class EmailSendError extends Error {
+  statusCode?: number;
+  constructor(message: string, statusCode?: number) {
+    super(message);
+    this.name = "EmailSendError";
+    this.statusCode = statusCode;
+  }
+
+  get isTestModeRecipient() {
+    return /only send testing emails/i.test(this.message);
+  }
+}
+
 function fromAddress() {
   return (
     process.env.EMAIL_FROM ||
     "Hisab Kitab <onboarding@resend.dev>"
   );
+}
+
+export function appBaseUrl() {
+  const url =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.AUTH_URL ||
+    (process.env.NODE_ENV === "production" ? "https://hisabkitab.app" : "http://localhost:3000");
+  return url.replace(/\/$/, "");
 }
 
 async function sendEmail({
@@ -49,7 +71,7 @@ async function sendEmail({
 
   if (error) {
     console.error("[email] send failed", error);
-    throw new Error(error.message || "Failed to send email");
+    throw new EmailSendError(error.message || "Failed to send email", error.statusCode ?? undefined);
   }
 
   return data;
@@ -102,6 +124,30 @@ export async function sendPasswordChangedEmail(to: string, name: string) {
   return sendEmail({
     to,
     subject: "Your Hisab Kitab password was changed",
+    html,
+  });
+}
+
+export async function sendBookInviteEmail({
+  to,
+  inviteeName,
+  inviterName,
+  bookName,
+  token,
+}: {
+  to: string;
+  inviteeName: string;
+  inviterName: string;
+  bookName: string;
+  token: string;
+}) {
+  const acceptUrl = `${appBaseUrl()}/invite/${token}`;
+  const html = await render(
+    BookInviteEmail({ inviteeName, inviterName, bookName, acceptUrl })
+  );
+  return sendEmail({
+    to,
+    subject: `${inviterName} invited you to ${bookName} on Hisab Kitab`,
     html,
   });
 }

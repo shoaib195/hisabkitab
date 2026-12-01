@@ -1,8 +1,10 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { books, transactions, type Book } from "@/db/schema";
+import { bookMembers, books, transactions, type Book } from "@/db/schema";
 import { jsonError } from "@/lib/api";
 import type { BookInput } from "@/lib/validations/book";
+
+export type BookRole = "owner" | "collaborator";
 
 export type PublicBook = {
   id: string;
@@ -11,9 +13,10 @@ export type PublicBook = {
   currency: string;
   color: string;
   createdAt: string;
+  role: BookRole;
 };
 
-export function toPublicBook(row: Book): PublicBook {
+export function toPublicBook(row: Book, role: BookRole = "owner"): PublicBook {
   return {
     id: row.id,
     name: row.name,
@@ -21,17 +24,35 @@ export function toPublicBook(row: Book): PublicBook {
     currency: row.currency,
     color: row.color,
     createdAt: row.createdAt.toISOString(),
+    role,
   };
 }
 
-export async function listBooks(userId: string): Promise<Book[]> {
-  let rows = await db
+export async function listBooks(userId: string): Promise<(Book & { role: BookRole })[]> {
+  const owned = await db
     .select()
     .from(books)
     .where(eq(books.userId, userId))
     .orderBy(books.createdAt);
 
-  if (rows.length === 0) {
+  const sharedRows = await db
+    .select({ book: books })
+    .from(bookMembers)
+    .innerJoin(books, eq(bookMembers.bookId, books.id))
+    .where(eq(bookMembers.userId, userId))
+    .orderBy(desc(bookMembers.createdAt));
+
+  const ownedIds = new Set(owned.map((b) => b.id));
+  const shared = sharedRows
+    .map((r) => r.book)
+    .filter((b) => !ownedIds.has(b.id));
+
+  let rows: (Book & { role: BookRole })[] = [
+    ...owned.map((b) => ({ ...b, role: "owner" as const })),
+    ...shared.map((b) => ({ ...b, role: "collaborator" as const })),
+  ];
+
+  if (owned.length === 0 && shared.length === 0) {
     const [countRow] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(transactions)
@@ -48,12 +69,12 @@ export async function listBooks(userId: string): Promise<Book[]> {
         .update(transactions)
         .set({ bookId: book.id })
         .where(and(eq(transactions.userId, userId), isNull(transactions.bookId)));
-      rows = [book];
+      rows = [{ ...book, role: "owner" }];
     }
-  } else {
+  } else if (owned.length > 0) {
     await db
       .update(transactions)
-      .set({ bookId: rows[0].id })
+      .set({ bookId: owned[0].id })
       .where(and(eq(transactions.userId, userId), isNull(transactions.bookId)));
   }
 
@@ -74,16 +95,31 @@ export async function createBook(userId: string, input: BookInput): Promise<Book
   return row;
 }
 
-export async function getBookForUser(userId: string, bookId: string) {
-  const [row] = await db
+export async function getBookAccess(userId: string, bookId: string) {
+  const [owned] = await db
     .select()
     .from(books)
     .where(and(eq(books.id, bookId), eq(books.userId, userId)))
     .limit(1);
-  return row ?? null;
+  if (owned) return { book: owned, role: "owner" as const };
+
+  const [member] = await db
+    .select({ book: books })
+    .from(bookMembers)
+    .innerJoin(books, eq(bookMembers.bookId, books.id))
+    .where(and(eq(bookMembers.bookId, bookId), eq(bookMembers.userId, userId)))
+    .limit(1);
+  if (member) return { book: member.book, role: "collaborator" as const };
+
+  return null;
 }
 
-export async function requireActiveBook(request: Request, userId: string): Promise<Book> {
+export async function getBookForUser(userId: string, bookId: string) {
+  const access = await getBookAccess(userId, bookId);
+  return access?.role === "owner" ? access.book : null;
+}
+
+export async function requireActiveBook(request: Request, userId: string): Promise<Book & { role: BookRole }> {
   const rows = await listBooks(userId);
   if (rows.length === 0) {
     throw jsonError("Create a book first", 409, { code: "BOOK_REQUIRED" });
@@ -100,4 +136,26 @@ export async function requireActiveBook(request: Request, userId: string): Promi
   }
 
   return rows[0];
+}
+
+export async function notifyBookOwner(
+  book: Book,
+  actorId: string,
+  title: string,
+  message: string
+) {
+  if (book.userId === actorId) return;
+  const { createNotification } = await import("@/lib/notifications");
+  await createNotification({
+    userId: book.userId,
+    title,
+    message,
+    type: "info",
+  });
+}
+
+export async function requireOwnedBook(userId: string, bookId: string): Promise<Book> {
+  const book = await getBookForUser(userId, bookId);
+  if (!book) throw jsonError("Only the book owner can do that", 403, { code: "OWNER_REQUIRED" });
+  return book;
 }

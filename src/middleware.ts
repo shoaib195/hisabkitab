@@ -13,6 +13,7 @@ const publicPaths = [
   "/icon.svg",
   "/apple-icon",
   "/favicon.ico",
+  "/invite",
 ];
 
 const authPaths = [
@@ -30,6 +31,8 @@ const publicApiPrefixes = [
   "/api/auth/reset-password",
   "/api/auth/resend-otp",
   "/api/auth/",
+  "/api/invites/preview",
+  "/api/invites/accept",
 ];
 
 function isPublicApi(pathname: string) {
@@ -75,8 +78,9 @@ export async function middleware(request: NextRequest) {
   const isAuthPath = authPaths.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
+  const isInvitePath = pathname === "/invite" || pathname.startsWith("/invite/");
   const isPublic =
-    publicPaths.some((p) => pathname === p) || isAuthPath;
+    publicPaths.some((p) => pathname === p) || isAuthPath || isInvitePath;
 
   if (!isAuthenticated && !isPublic) {
     const url = request.nextUrl.clone();

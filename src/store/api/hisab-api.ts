@@ -61,6 +61,7 @@ export const hisabApi = createApi({
     "Profile",
     "Notifications",
     "Books",
+    "Invites",
   ],
   keepUnusedDataFor: 60,
   refetchOnFocus: true,
@@ -103,7 +104,7 @@ export const hisabApi = createApi({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications"],
+      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications", "Invites"],
     }),
     updateTransaction: build.mutation<
       unknown,
@@ -114,14 +115,14 @@ export const hisabApi = createApi({
         method: "PATCH",
         body,
       }),
-      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications"],
+      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications", "Invites"],
     }),
     deleteTransaction: build.mutation<{ id: string }, string>({
       query: (id) => ({
         url: `/transactions/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications"],
+      invalidatesTags: ["Dashboard", "Analytics", "Transactions", "Notifications", "Invites"],
     }),
     getCategories: build.query<{ data: CategoryOption[] }, string | void>({
       query: (type) => (type ? `/categories?type=${type}` : "/categories"),
@@ -172,6 +173,52 @@ export const hisabApi = createApi({
         invalidatesTags: ["Notifications"],
       }
     ),
+    getBookShare: build.query<
+      {
+        members: { id: string; userId: string; name: string; email: string; joinedAt: string }[];
+        invites: {
+          id: string;
+          name: string;
+          email: string;
+          phone: string | null;
+          status: string;
+          createdAt: string;
+          expiresAt: string;
+        }[];
+        activity: { id: string; actorName: string; action: string; summary: string; createdAt: string }[];
+      },
+      string
+    >({
+      query: (bookId) => `/invites?bookId=${bookId}`,
+      providesTags: ["Invites"],
+    }),
+    sendBookInvite: build.mutation<
+      {
+        email: string;
+        existingAccount: boolean;
+        emailSent: boolean;
+        acceptUrl?: string;
+      },
+      { bookId: string; name: string; email: string; phone?: string }
+    >({
+      query: (body) => ({ url: "/invites", method: "POST", body }),
+      invalidatesTags: ["Invites", "Notifications"],
+    }),
+    resendBookInvite: build.mutation<
+      { email: string; emailSent: boolean; acceptUrl?: string },
+      string
+    >({
+      query: (id) => ({ url: `/invites/${id}`, method: "POST" }),
+      invalidatesTags: ["Invites", "Notifications"],
+    }),
+    revokeBookInvite: build.mutation<{ id: string }, string>({
+      query: (id) => ({ url: `/invites/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Invites"],
+    }),
+    removeBookMember: build.mutation<{ id: string }, string>({
+      query: (id) => ({ url: `/invites/members/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Invites", "Books", "Notifications"],
+    }),
   }),
 });
 
@@ -191,4 +238,9 @@ export const {
   usePatchProfileMutation,
   useGetNotificationsQuery,
   usePatchNotificationsMutation,
+  useGetBookShareQuery,
+  useSendBookInviteMutation,
+  useResendBookInviteMutation,
+  useRevokeBookInviteMutation,
+  useRemoveBookMemberMutation,
 } = hisabApi;

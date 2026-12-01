@@ -103,16 +103,23 @@ export function BookSwitcher({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{book.name}</span>
-                <span className="block text-xs text-muted-foreground">{t.books.types[book.type]}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {t.books.types[book.type]}
+                  {book.role === "collaborator" ? ` · ${t.settings.invite.sharedBadge}` : ""}
+                </span>
               </span>
               {active?.id === book.id && <Check className="size-4 text-primary" />}
             </DropdownMenuItem>
           ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => setOpen(true)}>
-            <Plus className="size-4" />
-            {t.books.add}
-          </DropdownMenuItem>
+          {books.some((b) => b.role !== "collaborator") && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setOpen(true)}>
+                <Plus className="size-4" />
+                {t.books.add}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
