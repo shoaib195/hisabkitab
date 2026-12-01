@@ -109,7 +109,7 @@ export async function middleware(request: NextRequest) {
       if (!live) {
         isAuthenticated = false;
         staleSession = true;
-      } else if (!isSessionMatch(token.sid, live.sessionId)) {
+      } else if (!isSessionMatch(token?.sid, live.sessionId)) {
         isAuthenticated = false;
         staleSession = true;
         sessionReplaced = true;

@@ -1,8 +1,6 @@
-export interface BookPermissions {
-  transactions: boolean;
-  analytics: boolean;
-  settings: boolean;
-}
+import type { BookPermissions } from "@/lib/book-access";
+
+export type { BookPermissions };
 
 export interface BookRecord {
   id: string;

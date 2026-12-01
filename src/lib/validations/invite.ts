@@ -15,11 +15,11 @@ export const inviteSchema = z.object({
     .regex(/^[0-9+\-\s()]*$/, "Enter a valid phone number")
     .optional()
     .or(z.literal("")),
-  canTransactions: z.boolean().default(true),
-  canIncome: z.boolean().default(true),
-  canExpense: z.boolean().default(true),
-  canAnalytics: z.boolean().default(true),
-  canSettings: z.boolean().default(true),
+  canTransactions: z.boolean(),
+  canIncome: z.boolean(),
+  canExpense: z.boolean(),
+  canAnalytics: z.boolean(),
+  canSettings: z.boolean(),
 });
 
 export const accessFlagsSchema = z.object({

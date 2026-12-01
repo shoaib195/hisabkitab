@@ -106,7 +106,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     async jwt({ token, user, trigger, session }) {
-      if (user) {
+      if (user?.id) {
         token.id = user.id;
         token.emailVerified = user.emailVerified;
         token.sid = await rotateUserSession(user.id);
