@@ -435,7 +435,7 @@ export const en = {
     resetToast: "Password updated. Sign in with your new password.",
     createdToast: "Account created. Check your email for a verification code.",
     rules: {
-      length: "8+ characters",
+      length: "8+ chars",
       upper: "Uppercase",
       lower: "Lowercase",
       number: "Number",

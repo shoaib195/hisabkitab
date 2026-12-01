@@ -80,9 +80,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang={lang}
       dir={dirOf(lang)}
       suppressHydrationWarning
+      data-scroll-behavior="smooth"
       className={`${plusJakarta.variable} ${manrope.variable} ${geistMono.variable} ${notoNaskh.variable} ${notoNastaliq.variable} ${lang === "ur" ? "lang-ur" : ""} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <Providers initialLang={lang}>{children}</Providers>
       </body>
     </html>

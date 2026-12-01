@@ -158,7 +158,7 @@ function ResetPasswordForm() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         {needsEmailInput && (
           <Field label={t.auth.email} htmlFor="email" error={em(errors.email?.message)} errorId="email-error">
-            <div className="relative">
+            <div className="relative" dir="ltr">
               <Mail className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-[18px] text-muted-foreground" aria-hidden />
               <Input
                 id="email"
@@ -169,7 +169,7 @@ function ResetPasswordForm() {
                 placeholder={t.auth.emailPlaceholder}
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? "email-error" : undefined}
-                className="ps-11 rtl:text-right"
+                className="ps-11"
                 disabled={submitting}
                 {...register("email")}
               />

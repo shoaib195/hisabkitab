@@ -85,7 +85,7 @@ export default function RegisterPage() {
         </Field>
 
         <Field label={t.auth.email} htmlFor="email" error={em(errors.email?.message)} errorId="email-error">
-          <div className="relative">
+          <div className="relative" dir="ltr">
             <Mail className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-[18px] text-muted-foreground" aria-hidden />
             <Input
               id="email"
@@ -94,7 +94,7 @@ export default function RegisterPage() {
               inputMode="email"
               autoComplete="email"
               placeholder={t.auth.emailPlaceholder}
-              className="ps-11 rtl:text-right"
+              className="ps-11"
               disabled={submitting}
               aria-invalid={!!errors.email}
               aria-describedby={errors.email ? "email-error" : undefined}

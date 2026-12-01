@@ -110,14 +110,14 @@ function LoginForm() {
   return (
     <div className="page-enter">
       <AuthTabs />
-      <div className="mb-7">
+      <div className="mb-5">
         <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-[1.75rem]">{t.auth.welcome}</h1>
         <p className="mt-1.5 text-[0.9375rem] text-muted-foreground">{t.auth.welcomeBody}</p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <Field label={t.auth.email} htmlFor="email" error={em(errors.email?.message)} errorId="email-error">
-          <div className="relative">
+          <div className="relative" dir="ltr">
             <Mail className="pointer-events-none absolute inset-y-0 start-3.5 my-auto size-[18px] text-muted-foreground" aria-hidden />
             <Input
               id="email"
@@ -126,7 +126,7 @@ function LoginForm() {
               inputMode="email"
               autoComplete="email"
               placeholder={t.auth.emailPlaceholder}
-              className="ps-11 rtl:text-right"
+              className="ps-11"
               disabled={submitting}
               aria-invalid={!!errors.email}
               aria-describedby={errors.email ? "email-error" : undefined}

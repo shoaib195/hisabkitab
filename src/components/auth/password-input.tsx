@@ -14,12 +14,12 @@ export const PasswordInput = React.forwardRef<
   const { t } = useLanguage();
 
   return (
-    <div className="relative">
+    <div className="relative" dir="ltr">
       <Input
         ref={ref}
         type={visible ? "text" : "password"}
         dir="ltr"
-        className={cn("pe-12 rtl:text-right", className)}
+        className={cn("pe-12", className)}
         {...props}
       />
       <button
@@ -55,19 +55,22 @@ export function PasswordRequirements({ value }: { value: string }) {
           <span key={i} className={cn("h-1.5 flex-1 rounded-full transition-colors duration-300", i < score ? meter : "bg-muted")} />
         ))}
       </div>
-      <ul className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-3" aria-label={t.auth.rules.aria}>
+      <ul className="mt-2 flex flex-nowrap items-center gap-1.5 overflow-hidden sm:gap-2" aria-label={t.auth.rules.aria}>
         {rules.map((rule) => (
           <li
             key={rule.label}
-            className={cn("flex items-center gap-1.5 text-xs font-medium transition-colors", rule.ok ? "text-income" : "text-muted-foreground")}
+            className={cn(
+              "flex min-w-0 items-center gap-1 text-[10px] leading-none font-medium whitespace-nowrap transition-colors sm:text-[11px]",
+              rule.ok ? "text-income" : "text-muted-foreground"
+            )}
           >
             <span
               className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+                "flex size-3 shrink-0 items-center justify-center rounded-full border transition-colors",
                 rule.ok ? "border-income bg-income text-white" : "border-border"
               )}
             >
-              {rule.ok && <Check className="size-2.5" strokeWidth={3} aria-hidden />}
+              {rule.ok && <Check className="size-2" strokeWidth={3} aria-hidden />}
             </span>
             {rule.label}
           </li>

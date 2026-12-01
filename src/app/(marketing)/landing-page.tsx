@@ -110,49 +110,51 @@ export function LandingPage() {
   return (
     <>
       {/* ───────────── Hero ───────────── */}
-      <section className="relative isolate overflow-hidden bg-navy-gradient pt-28 pb-20 text-white sm:pt-36 sm:pb-28 lg:pb-32">
+      <section className="relative isolate overflow-hidden bg-navy-gradient pt-24 pb-16 text-white sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-32">
         <div aria-hidden className="bg-grid-light absolute inset-0 -z-10 opacity-60 [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
         <div aria-hidden className="absolute -top-40 start-1/4 -z-10 size-[36rem] animate-blob rounded-full bg-emerald-500/20 blur-3xl" />
         <div aria-hidden className="absolute -bottom-48 -end-32 -z-10 size-[30rem] animate-blob rounded-full bg-amber-400/10 blur-3xl [animation-delay:-11s]" />
 
-        <div className="mx-auto grid w-full max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:px-8">
-          <div className="page-enter">
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3.5 py-1.5 text-xs font-bold text-white/85 backdrop-blur">
-              <ShieldCheck className="size-4 text-emerald-300" />
-              {L.hero.badge}
+        <div className="mx-auto grid w-full min-w-0 max-w-7xl items-center gap-10 px-4 sm:gap-12 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10 lg:px-8">
+          <div className="page-enter min-w-0">
+            <p className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 text-[0.6875rem] font-bold text-white/85 backdrop-blur sm:px-3.5 sm:text-xs">
+              <ShieldCheck className="size-3.5 shrink-0 text-emerald-300 sm:size-4" />
+              <span className="truncate">{L.hero.badge}</span>
             </p>
-            <h1 className="mt-6 font-display text-[2.6rem] leading-[1.05] font-extrabold tracking-tight text-balance sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="mt-5 font-display text-[2.15rem] leading-[1.12] font-extrabold tracking-tight text-pretty sm:mt-6 sm:text-5xl md:text-6xl lg:text-[4.25rem] lg:leading-[1.05]">
               {L.hero.title1}{" "}
               <span className="bg-[linear-gradient(90deg,#34d399,#a7f3d0_45%,#f5b83d)] bg-clip-text text-transparent">
                 {L.hero.title2}
               </span>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg">{L.hero.body}</p>
+            <p className="mt-4 max-w-xl text-[0.9375rem] leading-relaxed text-pretty text-white/75 sm:mt-6 sm:text-lg">{L.hero.body}</p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "xl" }))}>
+            <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap">
+              <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "xl" }), "w-full sm:w-auto")}>
                 {L.hero.ctaPrimary}
                 <ArrowRight className="flip-rtl" />
               </Link>
-              <a href="#how" className={cn(buttonVariants({ variant: "on-dark", size: "xl" }))}>
+              <a href="#how" className={cn(buttonVariants({ variant: "on-dark", size: "xl" }), "w-full sm:w-auto")}>
                 {L.hero.ctaSecondary}
               </a>
             </div>
 
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-white/70">
+            <ul className="mt-7 flex flex-col gap-2.5 text-sm font-medium text-white/70 sm:mt-8 sm:flex-row sm:flex-wrap sm:gap-x-6 sm:gap-y-2">
               {[L.hero.point1, L.hero.point2, L.hero.point3].map((p) => (
-                <li key={p} className="flex items-center gap-2">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-emerald-400/20">
+                <li key={p} className="flex min-w-0 items-center gap-2">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20">
                     <Check className="size-3 text-emerald-300" strokeWidth={3} />
                   </span>
-                  {p}
+                  <span className="min-w-0">{p}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="page-enter [animation-delay:150ms] lg:ps-6">
-            <ProductScene />
+          <div className="page-enter min-w-0 [animation-delay:150ms] lg:ps-4">
+            <div className="mx-auto w-full min-w-0 max-w-[420px] sm:max-w-[480px] lg:max-w-none">
+              <ProductScene />
+            </div>
           </div>
         </div>
       </section>
@@ -161,9 +163,9 @@ export function LandingPage() {
       <section aria-label={L.nav.features} className="relative z-10 -mt-10 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-3xl border border-border/70 bg-border/70 shadow-lift md:grid-cols-4">
           {stats.map((s) => (
-            <div key={s.l} className="bg-card px-5 py-6 text-center sm:py-8">
-              <p className="num font-display text-3xl font-extrabold tracking-tight text-primary sm:text-4xl">{s.v}</p>
-              <p className="mt-1.5 text-[0.8125rem] font-medium text-muted-foreground">{s.l}</p>
+            <div key={s.l} className="min-w-0 bg-card px-3 py-5 text-center sm:px-5 sm:py-8">
+              <p className="num font-display text-2xl font-extrabold tracking-tight text-primary sm:text-4xl">{s.v}</p>
+              <p className="mt-1.5 text-[0.75rem] font-medium text-pretty text-muted-foreground sm:text-[0.8125rem]">{s.l}</p>
             </div>
           ))}
         </div>
@@ -173,7 +175,7 @@ export function LandingPage() {
       <section id="features" className="scroll-mt-24 px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <SectionHeading kicker={L.features.kicker} title={L.features.title} body={L.features.body} center />
-          <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((f, i) => (
               <li
                 key={f.title}
@@ -235,7 +237,7 @@ export function LandingPage() {
 
       {/* ───────────── Bilingual ───────────── */}
       <section className="px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2">
+        <div className="mx-auto grid min-w-0 max-w-7xl items-center gap-12 lg:grid-cols-2">
           <div>
             <SectionHeading kicker={L.bilingual.kicker} title={L.bilingual.title} body={L.bilingual.body} />
             <button
@@ -317,8 +319,8 @@ export function LandingPage() {
                 open={i === 0}
                 className="group rounded-2xl border border-border/70 bg-card shadow-card transition-colors open:border-primary/30"
               >
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-start font-semibold [&::-webkit-details-marker]:hidden">
-                  {item.q}
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-start font-semibold sm:gap-4 sm:px-5 [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 flex-1">{item.q}</span>
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted transition-transform duration-300 group-open:rotate-180 group-open:bg-primary group-open:text-primary-foreground">
                     <ChevronDown className="size-4" />
                   </span>
@@ -332,7 +334,7 @@ export function LandingPage() {
 
       {/* ───────────── Final CTA ───────────── */}
       <section className="px-4 pb-20 sm:px-6 sm:pb-28 lg:px-8">
-        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-brand-gradient px-6 py-14 text-center text-white shadow-[0_40px_80px_-40px_rgb(5_150_105/0.8)] sm:px-12 sm:py-20">
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[1.5rem] bg-brand-gradient px-5 py-12 text-center text-white shadow-[0_40px_80px_-40px_rgb(5_150_105/0.8)] sm:rounded-[2rem] sm:px-12 sm:py-20">
           <div aria-hidden className="bg-grid-light absolute inset-0 -z-10 opacity-60" />
           <div aria-hidden className="absolute -top-24 start-1/2 -z-10 size-96 -translate-x-1/2 rounded-full bg-white/15 blur-3xl" />
           <h2 className="mx-auto max-w-2xl font-display text-3xl leading-tight font-extrabold tracking-tight text-balance sm:text-5xl">

@@ -47,10 +47,14 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             : "border-b border-transparent bg-transparent"
         )}
       >
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6 lg:px-8">
-          <Link href="/" aria-label={t.brand} className="rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-primary/25">
+        <div className="mx-auto flex h-14 w-full min-w-0 max-w-7xl items-center justify-between gap-2 px-4 sm:h-[72px] sm:gap-3 sm:px-6 lg:px-8">
+          <Link href="/" aria-label={t.brand} className="min-w-0 shrink rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-primary/25">
             <Logo
-              className={cn("transition-colors", !scrolled && "[&_[data-slot=logo-wordmark]]:text-white")}
+              size="sm"
+              className={cn(
+                "transition-colors sm:[&_[data-slot=logo-mark]]:size-9 sm:[&_[data-slot=logo-wordmark]]:text-lg",
+                !scrolled && "[&_[data-slot=logo-wordmark]]:text-white"
+              )}
             />
           </Link>
 
@@ -69,7 +73,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <LanguageSwitcher size="sm" tone={scrolled ? "light" : "dark"} className="hidden sm:inline-grid" />
             <ThemeToggle tone={scrolled ? "light" : "dark"} className="hidden size-9 sm:flex" />
             <Link
@@ -82,7 +86,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             >
               {t.landing.nav.signIn}
             </Link>
-            <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "sm" }), "h-10 px-4")}>
+            <Link href="/register" className={cn(buttonVariants({ variant: "brand", size: "sm" }), "hidden h-10 px-4 sm:inline-flex")}>
               {t.landing.nav.getStarted}
               <ArrowRight className="hidden flip-rtl sm:block" />
             </Link>
@@ -141,7 +145,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       </main>
 
       <footer className="border-t border-border/70 bg-card">
-        <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
+        <div className="mx-auto grid w-full min-w-0 max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
           <div className="space-y-4">
             <Logo />
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">{t.landing.footer.blurb}</p>
