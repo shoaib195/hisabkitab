@@ -13,6 +13,7 @@ import {
   Text,
 } from "@react-email/components";
 import * as React from "react";
+import { appBaseUrl } from "@/lib/app-url";
 
 export const EMAIL_LOGO_CID = "hisabkitab-logo";
 
@@ -60,7 +61,7 @@ interface EmailLayoutProps {
 }
 
 export function EmailLayout({ preview, children }: EmailLayoutProps) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://hisabkitab.app";
+  const appUrl = appBaseUrl();
   const appName = process.env.NEXT_PUBLIC_APP_NAME || "Hisab Kitab";
 
   return (

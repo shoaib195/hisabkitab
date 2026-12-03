@@ -10,6 +10,9 @@ import { OTP_EXPIRY_MINUTES } from "@/lib/otp";
 import { PasswordChangedEmail } from "@/emails/password-changed";
 import { SecurityAlertEmail } from "@/emails/security-alert";
 import { BookInviteEmail } from "@/emails/book-invite";
+import { appBaseUrl } from "@/lib/app-url";
+
+export { appBaseUrl };
 
 export class EmailSendError extends Error {
   statusCode?: number;
@@ -53,14 +56,6 @@ function fromAddress() {
   if (from && !/resend\.dev|your-gmail@gmail\.com/i.test(from)) return from;
   const appName = process.env.NEXT_PUBLIC_APP_NAME || "Hisab Kitab";
   return `${appName} <${user}>`;
-}
-
-export function appBaseUrl() {
-  const url =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.AUTH_URL ||
-    (process.env.NODE_ENV === "production" ? "https://hisabkitab.app" : "http://localhost:3000");
-  return url.replace(/\/$/, "");
 }
 
 function logoAttachment() {

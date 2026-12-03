@@ -1,5 +1,6 @@
 import { Heading, Text } from "@react-email/components";
 import * as React from "react";
+import { appBaseUrl } from "@/lib/app-url";
 import { CtaButton, EmailLayout } from "./components/email-layout";
 
 interface WelcomeEmailProps {
@@ -7,7 +8,7 @@ interface WelcomeEmailProps {
 }
 
 export function WelcomeEmail({ name }: WelcomeEmailProps) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://hisabkitab.app";
+  const appUrl = appBaseUrl();
 
   return (
     <EmailLayout preview={`Welcome to Hisab Kitab, ${name}`}>
